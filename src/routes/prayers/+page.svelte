@@ -55,6 +55,18 @@
 			: []
 	);
 
+	// drag-to-reorder: dragOrder is a local working copy of ids, live while dragging;
+	// falls back to `visible` the rest of the time so no extra state is kept around
+	let dragOrder = $state<string[] | null>(null);
+	let draggingId = $state<string | null>(null);
+	let listEl: HTMLUListElement | undefined;
+
+	const displayList = $derived.by(() => {
+		if (!dragOrder) return visible;
+		const byId = new Map(visible.map((v) => [v.id, v]));
+		return dragOrder.map((id) => byId.get(id)).filter((p): p is Prayer => p !== undefined);
+	});
+
 	function tagById(id: string) {
 		return $tags.find((t) => t.id === id);
 	}
@@ -118,24 +130,64 @@
 		}
 	}
 
-	async function move(p: Prayer, dir: -1 | 1) {
-		const ids = visible.map((v) => v.id);
-		const i = ids.indexOf(p.id);
-		const j = i + dir;
-		if (j < 0 || j >= ids.length) return;
-		[ids[i], ids[j]] = [ids[j], ids[i]];
+	async function commitVisibleOrder(ids: string[]) {
 		if (activeSet) {
 			// reorder within the set, keeping hidden (archived/answered) members at the end
 			const rest = activeSet.prayerIds.filter((id) => !ids.includes(id));
 			await updateSet(activeSet.id, { prayerIds: [...ids, ...rest] });
 		} else {
-			// write the swapped ids back into the visible slots of the global order
+			// write the ids back into the visible slots of the global order
 			const global = $prayers.map((v) => v.id);
 			const slots = global.map((id, idx) => (ids.includes(id) ? idx : -1)).filter((idx) => idx >= 0);
 			const next = [...global];
 			slots.forEach((slot, k) => (next[slot] = ids[k]));
 			await reorderPrayers(next);
 		}
+	}
+
+	async function move(p: Prayer, dir: -1 | 1) {
+		const ids = visible.map((v) => v.id);
+		const i = ids.indexOf(p.id);
+		const j = i + dir;
+		if (j < 0 || j >= ids.length) return;
+		[ids[i], ids[j]] = [ids[j], ids[i]];
+		await commitVisibleOrder(ids);
+	}
+
+	function startDrag(e: PointerEvent, p: Prayer) {
+		if ($offline || visible.length < 2) return;
+		e.preventDefault();
+		draggingId = p.id;
+		dragOrder = visible.map((v) => v.id);
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+	}
+
+	// as the pointer passes each row's midpoint, the dragged id slots in just after it
+	function onDragMove(e: PointerEvent) {
+		if (!draggingId || !dragOrder || !listEl) return;
+		const items = [...listEl.querySelectorAll<HTMLLIElement>(':scope > li[data-id]')];
+		const from = dragOrder.indexOf(draggingId);
+		let to = from;
+		items.forEach((item, i) => {
+			if (item.dataset.id === draggingId) return;
+			const rect = item.getBoundingClientRect();
+			if (e.clientY > rect.top + rect.height / 2) to = i;
+		});
+		if (to !== from) {
+			const next = [...dragOrder];
+			next.splice(from, 1);
+			next.splice(to, 0, draggingId);
+			dragOrder = next;
+		}
+	}
+
+	async function endDrag() {
+		const ids = dragOrder;
+		const id = draggingId;
+		dragOrder = null;
+		draggingId = null;
+		if (!ids || !id) return;
+		if (ids.join() !== visible.map((v) => v.id).join()) await commitVisibleOrder(ids);
 	}
 
 	async function removeFromSet(p: Prayer) {
@@ -321,17 +373,26 @@
 	</div>
 {/if}
 
-<ul class="prayer-list">
-	{#each visible as p, i (p.id)}
-		<li class="card prayer">
+<ul class="prayer-list" bind:this={listEl}>
+	{#each displayList as p, i (p.id)}
+		<li class="card prayer" class:dragging={draggingId === p.id} data-id={p.id}>
 			{#if editingId === p.id}
 				{@render editor()}
 			{:else}
 				<div class="prayer-head">
+					<button
+						class="drag-handle"
+						aria-label="Drag to reorder"
+						disabled={$offline || visible.length < 2}
+						onpointerdown={(e) => startDrag(e, p)}
+						onpointermove={onDragMove}
+						onpointerup={endDrag}
+						onpointercancel={endDrag}
+					>⠿</button>
 					<h3>{p.content.title}</h3>
 					<div class="order-btns">
 						<button class="icon" onclick={() => move(p, -1)} disabled={i === 0 || $offline} aria-label="Move up">↑</button>
-						<button class="icon" onclick={() => move(p, 1)} disabled={i === visible.length - 1 || $offline} aria-label="Move down">↓</button>
+						<button class="icon" onclick={() => move(p, 1)} disabled={i === displayList.length - 1 || $offline} aria-label="Move down">↓</button>
 					</div>
 				</div>
 				{#if p.content.body}<p class="body">{p.content.body}</p>{/if}
@@ -549,7 +610,6 @@
 
 	.prayer-head {
 		display: flex;
-		justify-content: space-between;
 		align-items: start;
 		gap: 0.5rem;
 	}
@@ -557,12 +617,41 @@
 	.prayer-head h3 {
 		font-size: 1.15rem;
 		margin: 0;
+		flex: 1;
+	}
+
+	.drag-handle {
+		background: transparent;
+		border: none;
+		color: var(--ink-soft);
+		font-size: 1.1rem;
+		line-height: 1;
+		padding: 0.1rem 0.3rem;
+		cursor: grab;
+		touch-action: none;
+		user-select: none;
+		flex-shrink: 0;
+	}
+
+	.drag-handle:active {
+		cursor: grabbing;
+	}
+
+	.drag-handle:disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
+
+	.prayer.dragging {
+		opacity: 0.6;
+		box-shadow: 0 6px 20px #23294633;
 	}
 
 	.order-btns {
 		display: flex;
 		gap: 0.1rem;
 		flex-shrink: 0;
+		margin-left: auto;
 	}
 
 	.body {
