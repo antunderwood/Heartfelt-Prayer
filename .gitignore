@@ -23,5 +23,5 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
 # generated
-worker-configuration.d.ts
+src/worker-configuration.d.ts
 .wrangler/

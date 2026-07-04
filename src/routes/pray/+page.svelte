@@ -1,0 +1,319 @@
+<script lang="ts">
+	import { fly } from 'svelte/transition';
+	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
+	import { offline, prayers, sets, tags, updatePrayer, type Prayer } from '$lib/stores';
+
+	let order = $state<string[]>([]);
+	let idx = $state(0);
+	let builtFor = $state<string | null>(null);
+	let answering = $state(false);
+	let note = $state('');
+	let answeredDate = $state(new Date().toISOString().slice(0, 10));
+
+	function shuffle<T>(arr: T[]): T[] {
+		// ponytail: Math.random Fisher-Yates; devotional shuffle, not cryptography
+		const a = [...arr];
+		for (let i = a.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[a[i], a[j]] = [a[j], a[i]];
+		}
+		return a;
+	}
+
+	$effect(() => {
+		const key = page.url.search;
+		const all = $prayers.filter((p) => !p.archived && p.answeredAt === null);
+		if (builtFor === key || all.length === 0) return;
+		const params = page.url.searchParams;
+		const setId = params.get('set');
+		let ids: string[];
+		if (setId) {
+			const s = $sets.find((x) => x.id === setId);
+			ids = (s?.prayerIds ?? []).filter((id) => all.some((p) => p.id === id));
+		} else {
+			ids = all.map((p) => p.id);
+		}
+		if (params.get('shuffle') === '1') ids = shuffle(ids);
+		order = ids;
+		idx = 0;
+		builtFor = key;
+	});
+
+	const inSession = $derived(page.url.searchParams.has('all') || page.url.searchParams.has('set'));
+	const current = $derived(order[idx] ? $prayers.find((p) => p.id === order[idx]) : undefined);
+	const finished = $derived(inSession && builtFor !== null && (order.length === 0 || idx >= order.length));
+
+	function next() {
+		if (idx < order.length) idx += 1;
+		answering = false;
+	}
+
+	function prev() {
+		if (idx > 0) idx -= 1;
+		answering = false;
+	}
+
+	function startAnswer() {
+		note = '';
+		answeredDate = new Date().toISOString().slice(0, 10);
+		answering = true;
+	}
+
+	async function confirmAnswer(p: Prayer) {
+		await updatePrayer(p.id, {
+			content: { ...p.content, answeredNote: note.trim() || null },
+			answeredAt: new Date(answeredDate + 'T12:00:00').getTime()
+		});
+		answering = false;
+		next();
+	}
+
+	function onKey(e: KeyboardEvent) {
+		if (!inSession || answering) return;
+		if (e.key === 'ArrowRight' || e.key === ' ') next();
+		if (e.key === 'ArrowLeft') prev();
+	}
+
+	// simple horizontal swipe
+	let touchX: number | null = null;
+	function pointerDown(e: PointerEvent) {
+		touchX = e.clientX;
+	}
+	function pointerUp(e: PointerEvent) {
+		if (touchX === null || answering) return;
+		const dx = e.clientX - touchX;
+		if (dx < -40) next();
+		if (dx > 40) prev();
+		touchX = null;
+	}
+
+	function tagOf(id: string) {
+		return $tags.find((t) => t.id === id);
+	}
+</script>
+
+<svelte:head><title>Pray — Heartfelt</title></svelte:head>
+<svelte:window onkeydown={onKey} />
+
+{#if !inSession}
+	<p class="rubric">Pray now</p>
+	<h1>How would you like to pray?</h1>
+	<div class="choices">
+		<div class="card choice">
+			<h3>All prayers</h3>
+			<p class="muted">{$prayers.filter((p) => !p.archived && !p.answeredAt).length} prayers</p>
+			<div class="btns">
+				<button onclick={() => goto('/pray?all=1')}>In order</button>
+				<button class="quiet" onclick={() => goto('/pray?all=1&shuffle=1')}>Shuffled</button>
+			</div>
+		</div>
+		{#each $sets as s (s.id)}
+			<div class="card choice">
+				<h3>{s.name}</h3>
+				<p class="muted">{s.prayerIds.length} prayers</p>
+				<div class="btns">
+					<button onclick={() => goto(`/pray?set=${s.id}`)}>In order</button>
+					<button class="quiet" onclick={() => goto(`/pray?set=${s.id}&shuffle=1`)}>Shuffled</button>
+				</div>
+			</div>
+		{/each}
+	</div>
+{:else if finished}
+	<div class="session">
+		<div class="pray-card amen">
+			<p class="rubric-light">Amen</p>
+			<h2>{order.length === 0 ? 'Nothing to pray through here yet.' : 'You have prayed through them all.'}</h2>
+			<div class="btns">
+				<button class="on-dark" onclick={() => goto('/pray')}>Pray again</button>
+				<button class="on-dark quiet-dark" onclick={() => goto('/')}>Back to prayers</button>
+			</div>
+		</div>
+	</div>
+{:else if current}
+	<div
+		class="session"
+		role="group"
+		aria-label="Prayer card, swipe or use the buttons to move between prayers"
+		onpointerdown={pointerDown}
+		onpointerup={pointerUp}
+	>
+		{#key current.id}
+			<div class="pray-card" in:fly={{ x: 40, duration: 250 }}>
+				<p class="rubric-light">{idx + 1} of {order.length}</p>
+				<h2>{current.content.title}</h2>
+				{#if current.content.body}<p class="body">{current.content.body}</p>{/if}
+				{#if current.tagIds.length > 0}
+					<div class="chips">
+						{#each current.tagIds as tid (tid)}
+							{#if tagOf(tid)}<span class="chip-dark">{tagOf(tid)!.name}</span>{/if}
+						{/each}
+					</div>
+				{/if}
+				<hr class="gold-rule" />
+				{#if answering}
+					<div class="answer-form">
+						<label class="on-dark-label" for="a-note">How was it answered? (optional)</label>
+						<textarea id="a-note" bind:value={note} maxlength="2000"></textarea>
+						<label class="on-dark-label" for="a-date">When</label>
+						<input id="a-date" type="date" bind:value={answeredDate} />
+						<div class="btns">
+							<button class="on-dark" onclick={() => current && confirmAnswer(current)}>Mark answered</button>
+							<button class="on-dark quiet-dark" onclick={() => (answering = false)}>Cancel</button>
+						</div>
+					</div>
+				{:else}
+					<div class="controls">
+						<button class="on-dark quiet-dark" onclick={prev} disabled={idx === 0}>Previous</button>
+						<button class="on-dark answered-btn" onclick={startAnswer} disabled={$offline}>Answered</button>
+						<button class="on-dark" onclick={next}>{idx === order.length - 1 ? 'Finish' : 'Next'}</button>
+					</div>
+				{/if}
+			</div>
+		{/key}
+	</div>
+{:else}
+	<p class="muted">Gathering your prayers…</p>
+{/if}
+
+<style>
+	h1 {
+		font-size: 1.5rem;
+	}
+
+	.choices {
+		display: grid;
+		gap: 0.75rem;
+		margin-top: 1rem;
+	}
+
+	.choice h3 {
+		margin-bottom: 0.1rem;
+	}
+
+	.choice .muted {
+		margin: 0 0 0.75rem;
+	}
+
+	.btns {
+		display: flex;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+	}
+
+	/* The signature: one prayer at a time on twilight ground with a gold hairline */
+	.session {
+		touch-action: pan-y;
+	}
+
+	.pray-card {
+		background: #232946;
+		color: #f6f4ee;
+		border-radius: 10px;
+		padding: 2.25rem 1.75rem;
+		min-height: 22rem;
+		display: flex;
+		flex-direction: column;
+		box-shadow: 0 8px 32px #23294640;
+	}
+
+	.rubric-light {
+		font-size: 0.72rem;
+		font-weight: 600;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: #d4a049;
+		margin: 0 0 1rem;
+	}
+
+	.pray-card h2 {
+		font-family: var(--display);
+		font-weight: 500;
+		font-size: 1.75rem;
+		margin: 0 0 0.75rem;
+	}
+
+	.pray-card .body {
+		font-family: var(--display);
+		font-weight: 380;
+		font-size: 1.15rem;
+		line-height: 1.7;
+		white-space: pre-wrap;
+		margin: 0;
+		flex: 1;
+	}
+
+	.chips {
+		display: flex;
+		gap: 0.4rem;
+		flex-wrap: wrap;
+		margin-top: 1rem;
+	}
+
+	.chip-dark {
+		font-size: 0.72rem;
+		letter-spacing: 0.05em;
+		padding: 0.1rem 0.6rem;
+		border-radius: 999px;
+		border: 1px solid #f6f4ee44;
+		color: #f6f4eecc;
+	}
+
+	.gold-rule {
+		border: 0;
+		border-top: 1px solid #d4a04966;
+		margin: 1.5rem 0 1rem;
+		width: 100%;
+	}
+
+	.controls {
+		display: flex;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+
+	.on-dark {
+		background: #f6f4ee;
+		color: #232946;
+	}
+
+	.quiet-dark {
+		background: transparent;
+		color: #f6f4eecc;
+		border: 1px solid #f6f4ee44;
+	}
+
+	.answered-btn {
+		background: #d4a049;
+		color: #232946;
+	}
+
+	.on-dark-label {
+		color: #f6f4eecc;
+	}
+
+	.answer-form textarea,
+	.answer-form input {
+		background: #f6f4ee;
+		color: #232946;
+	}
+
+	.answer-form .btns {
+		margin-top: 1rem;
+	}
+
+	.amen {
+		text-align: center;
+		justify-content: center;
+		align-items: center;
+	}
+
+	.amen h2 {
+		font-style: italic;
+	}
+
+	.amen .btns {
+		justify-content: center;
+		margin-top: 1.5rem;
+	}
+</style>

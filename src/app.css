@@ -1,0 +1,198 @@
+@import '@fontsource-variable/fraunces';
+
+/* A digital book of hours: twilight indigo, warm linen, candle-gold rubrics. */
+:root {
+	--ink: #232946; /* twilight indigo: text on light, ground in pray mode */
+	--ink-soft: #4a5072;
+	--linen: #f6f4ee; /* reading ground */
+	--linen-deep: #edeae0; /* cards, wells */
+	--gold: #c08a2e; /* rubrics and hairlines only */
+	--gold-soft: #c08a2e55;
+	--paper: #fbfaf7; /* raised surfaces on linen */
+	--danger: #a64b3c;
+	--display: 'Fraunces Variable', Georgia, serif;
+	--ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--radius: 6px;
+	--shadow: 0 1px 3px #23294614, 0 4px 16px #2329460d;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--ink: #e5e3f0;
+		--ink-soft: #a5a3bd;
+		--linen: #1b2035;
+		--linen-deep: #232946;
+		--paper: #262c4a;
+		--gold: #d4a049;
+		--gold-soft: #d4a04955;
+		--shadow: 0 1px 3px #00000033, 0 4px 16px #00000026;
+	}
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--linen);
+	color: var(--ink);
+	font-family: var(--ui);
+	font-size: 1rem;
+	line-height: 1.55;
+	-webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+	font-family: var(--display);
+	font-weight: 560;
+	line-height: 1.2;
+	margin: 0 0 0.5rem;
+}
+
+a {
+	color: inherit;
+}
+
+/* Rubric: the small-caps gold section label, as in a liturgical book */
+.rubric {
+	font-family: var(--ui);
+	font-size: 0.72rem;
+	font-weight: 600;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--gold);
+	margin: 0 0 0.4rem;
+}
+
+.hairline {
+	border: 0;
+	border-top: 1px solid var(--gold-soft);
+	margin: 1.25rem 0;
+}
+
+/* Forms */
+label {
+	display: block;
+	font-size: 0.85rem;
+	font-weight: 550;
+	color: var(--ink-soft);
+	margin: 0.9rem 0 0.25rem;
+}
+
+input[type='text'],
+input[type='email'],
+input[type='password'],
+input[type='date'],
+textarea,
+select {
+	width: 100%;
+	padding: 0.55rem 0.7rem;
+	font: inherit;
+	color: var(--ink);
+	background: var(--paper);
+	border: 1px solid var(--linen-deep);
+	border-radius: var(--radius);
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+button:focus-visible,
+a:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 1px;
+}
+
+textarea {
+	resize: vertical;
+	min-height: 5rem;
+}
+
+button {
+	font: inherit;
+	font-weight: 550;
+	padding: 0.5rem 1rem;
+	border-radius: var(--radius);
+	border: 1px solid transparent;
+	background: var(--ink);
+	color: var(--linen);
+	cursor: pointer;
+}
+
+@media (prefers-color-scheme: dark) {
+	button {
+		background: var(--gold);
+		color: #1b2035;
+	}
+}
+
+button.quiet {
+	background: transparent;
+	color: var(--ink-soft);
+	border-color: var(--linen-deep);
+}
+
+button.danger {
+	background: transparent;
+	color: var(--danger);
+	border-color: var(--danger);
+}
+
+button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+button.icon {
+	background: transparent;
+	color: var(--ink-soft);
+	border: none;
+	padding: 0.25rem 0.45rem;
+	font-size: 0.95rem;
+	line-height: 1;
+}
+
+/* Cards */
+.card {
+	background: var(--paper);
+	border-radius: var(--radius);
+	box-shadow: var(--shadow);
+	padding: 1rem 1.15rem;
+}
+
+/* Tag chips */
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35em;
+	font-size: 0.75rem;
+	font-weight: 550;
+	padding: 0.1rem 0.55rem;
+	border-radius: 999px;
+	color: var(--tag, var(--ink-soft));
+	border: 1px solid color-mix(in srgb, var(--tag, var(--ink-soft)) 45%, transparent);
+	background: color-mix(in srgb, var(--tag, var(--ink-soft)) 10%, transparent);
+}
+
+.error {
+	color: var(--danger);
+	font-size: 0.9rem;
+	margin: 0.75rem 0 0;
+}
+
+.muted {
+	color: var(--ink-soft);
+	font-size: 0.9rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation: none !important;
+		transition: none !important;
+	}
+}

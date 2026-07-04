@@ -1,0 +1,134 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { changePassword, getEmail, getKeepUnlocked, logout, offline, setKeepUnlocked } from '$lib/stores';
+
+	let email = $state<string | null>(null);
+	let keepUnlocked = $state(true);
+	let oldPw = $state('');
+	let newPw = $state('');
+	let confirmPw = $state('');
+	let pwMsg = $state('');
+	let pwError = $state(false);
+	let busy = $state(false);
+
+	onMount(async () => {
+		email = await getEmail();
+		keepUnlocked = await getKeepUnlocked();
+	});
+
+	async function toggleKeep() {
+		keepUnlocked = !keepUnlocked;
+		await setKeepUnlocked(keepUnlocked);
+	}
+
+	async function submitPassword(e: SubmitEvent) {
+		e.preventDefault();
+		pwMsg = '';
+		pwError = false;
+		if (newPw.length < 10) {
+			pwMsg = 'Use at least 10 characters.';
+			pwError = true;
+			return;
+		}
+		if (newPw !== confirmPw) {
+			pwMsg = 'New passwords do not match.';
+			pwError = true;
+			return;
+		}
+		busy = true;
+		try {
+			await changePassword(oldPw, newPw);
+			pwMsg = 'Password changed. Other devices have been signed out.';
+			oldPw = newPw = confirmPw = '';
+		} catch (err) {
+			pwError = true;
+			pwMsg = err instanceof Error ? err.message : 'Could not change the password.';
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function signOut() {
+		await logout();
+		goto('/login');
+	}
+</script>
+
+<svelte:head><title>Settings — Heartfelt</title></svelte:head>
+
+<p class="rubric">Settings</p>
+{#if email}<p class="muted">Signed in as {email}</p>{/if}
+
+<div class="card block">
+	<h3>This device</h3>
+	<label class="check">
+		<input type="checkbox" checked={keepUnlocked} onchange={toggleKeep} />
+		Keep me unlocked on this device
+	</label>
+	<p class="muted small">
+		On: your prayers open without a password on this device. Off: the key is held in memory only
+		and you re-enter your password whenever the app reloads.
+	</p>
+</div>
+
+<form class="card block" onsubmit={submitPassword}>
+	<h3>Change password</h3>
+	<p class="muted small">
+		Your prayers stay as they are; only the password that unlocks them changes. Your recovery
+		phrase keeps working.
+	</p>
+	<label for="old-pw">Current password</label>
+	<input id="old-pw" type="password" bind:value={oldPw} autocomplete="current-password" required disabled={$offline} />
+	<label for="new-pw">New password</label>
+	<input id="new-pw" type="password" bind:value={newPw} autocomplete="new-password" required disabled={$offline} />
+	<label for="confirm-pw">Confirm new password</label>
+	<input id="confirm-pw" type="password" bind:value={confirmPw} autocomplete="new-password" required disabled={$offline} />
+	{#if pwMsg}<p class={pwError ? 'error' : 'ok'}>{pwMsg}</p>{/if}
+	<div class="actions">
+		<button type="submit" disabled={busy || $offline}>{busy ? 'Changing…' : 'Change password'}</button>
+	</div>
+</form>
+
+<div class="card block">
+	<h3>Sign out</h3>
+	<p class="muted small">Signing out removes your prayers and keys from this device.</p>
+	<button class="danger" onclick={signOut}>Sign out</button>
+</div>
+
+<style>
+	.block {
+		margin-top: 1rem;
+	}
+
+	.block h3 {
+		margin-bottom: 0.35rem;
+	}
+
+	.check {
+		display: flex;
+		gap: 0.5rem;
+		align-items: baseline;
+		font-weight: 500;
+		color: var(--ink);
+		margin-top: 0.5rem;
+	}
+
+	.check input {
+		width: auto;
+	}
+
+	.small {
+		font-size: 0.85rem;
+	}
+
+	.ok {
+		color: #3e6b4f;
+		font-size: 0.9rem;
+		margin: 0.75rem 0 0;
+	}
+
+	.actions {
+		margin-top: 1rem;
+	}
+</style>
