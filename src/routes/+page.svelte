@@ -14,6 +14,8 @@
 	let readings = $state<Reading[] | null>(null);
 	let loading = $state(true);
 	let openType = $state<string | null>(null);
+	let userInteracted = $state(false);
+	let sectionEls: Record<string, HTMLDetailsElement> = {};
 
 	onMount(async () => {
 		try {
@@ -32,13 +34,27 @@
 			.sort((a, b) => (SECTION_ORDER.get(a.type) ?? 99) - (SECTION_ORDER.get(b.type) ?? 99))
 	);
 
-	// concertina: exactly one section open at a time
+	// concertina: exactly one section open at a time. Combined with the scroll below
+	// (rather than two separate effects) so the auto-reopen write is guaranteed to be
+	// seen by the scroll check on its own immediate re-run, with no ordering ambiguity
+	// between effects that both depend on openType.
 	$effect(() => {
-		if (openType === null && visibleReadings.length > 0) openType = visibleReadings[0].type;
+		if (openType === null && visibleReadings.length > 0) {
+			openType = visibleReadings[0].type;
+			return;
+		}
+		// scroll the open section's heading to the top, but only when a user action put
+		// it there (a click, or the fallback re-open above) — never the initial load
+		if (!userInteracted || openType === null) return;
+		const el = sectionEls[openType];
+		if (!el) return;
+		const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
 	});
 
 	function toggle(type: string, e: Event) {
 		e.preventDefault();
+		userInteracted = true;
 		openType = openType === type ? null : type;
 	}
 
@@ -62,7 +78,7 @@
 	<section class="card lectionary">
 		<p class="rubric">Today's reading</p>
 		{#each visibleReadings as r (r.type + r.citation)}
-			<details open={openType === r.type}>
+			<details open={openType === r.type} bind:this={sectionEls[r.type]}>
 				<summary onclick={(e) => toggle(r.type, e)}>
 					<span class="citation">{r.citation}</span>
 					<span class="reading-type">{sectionLabel(r.type)}</span>
