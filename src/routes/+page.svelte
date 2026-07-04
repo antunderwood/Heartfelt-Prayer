@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { prayers, sets } from '$lib/stores';
+	import { prayers } from '$lib/stores';
 	import { getEnabledSections, isSectionEnabled, SECTION_ORDER, sectionLabel } from '$lib/prefs';
 
 	interface Reading {
@@ -89,6 +89,8 @@
 	</div>
 {/if}
 
+<hr class="hairline" />
+
 <section class="card pray-cta">
 	<p class="rubric">Then pray</p>
 	{#if activePrayers.length === 0}
@@ -99,11 +101,8 @@
 	{:else}
 		<p class="muted">{activePrayers.length} {activePrayers.length === 1 ? 'prayer' : 'prayers'} waiting.</p>
 		<div class="btns">
-			<a class="btn" href="/pray?all=1">Pray through them</a>
-			<a class="btn quiet-link" href="/pray?all=1&shuffle=1">Shuffled</a>
-			{#if $sets.length > 0}
-				<a class="btn quiet-link" href="/pray">Choose a set…</a>
-			{/if}
+			<a class="btn" href="/pray?all=1">Pray now</a>
+			<a class="btn quiet-link" href="/pray">Choose prayers, a set, or a tag</a>
 		</div>
 	{/if}
 </section>
@@ -179,7 +178,7 @@
 	}
 
 	.pray-cta {
-		margin-top: 1.25rem;
+		margin-top: 0;
 	}
 
 	.btns {

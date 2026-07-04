@@ -27,10 +27,13 @@
 		if (builtFor === key || all.length === 0) return;
 		const params = page.url.searchParams;
 		const setId = params.get('set');
+		const tagId = params.get('tag');
 		let ids: string[];
 		if (setId) {
 			const s = $sets.find((x) => x.id === setId);
 			ids = (s?.prayerIds ?? []).filter((id) => all.some((p) => p.id === id));
+		} else if (tagId) {
+			ids = all.filter((p) => p.tagIds.includes(tagId)).map((p) => p.id);
 		} else {
 			ids = all.map((p) => p.id);
 		}
@@ -40,9 +43,31 @@
 		builtFor = key;
 	});
 
-	const inSession = $derived(page.url.searchParams.has('all') || page.url.searchParams.has('set'));
+	const inSession = $derived(
+		page.url.searchParams.has('all') || page.url.searchParams.has('set') || page.url.searchParams.has('tag')
+	);
 	const current = $derived(order[idx] ? $prayers.find((p) => p.id === order[idx]) : undefined);
 	const finished = $derived(inSession && builtFor !== null && (order.length === 0 || idx >= order.length));
+
+	// what the session title should read: "All prayers", a set's name, or a tag's name
+	const sessionLabel = $derived.by(() => {
+		const params = page.url.searchParams;
+		const setId = params.get('set');
+		const tagId = params.get('tag');
+		if (setId) return $sets.find((s) => s.id === setId)?.name ?? 'Set';
+		if (tagId) return $tags.find((t) => t.id === tagId)?.name ?? 'Tag';
+		return 'All prayers';
+	});
+
+	const activeCount = $derived($prayers.filter((p) => !p.archived && !p.answeredAt).length);
+	const tagsWithPrayers = $derived(
+		$tags
+			.map((t) => ({
+				tag: t,
+				count: $prayers.filter((p) => !p.archived && !p.answeredAt && p.tagIds.includes(t.id)).length
+			}))
+			.filter((x) => x.count > 0)
+	);
 
 	function next() {
 		if (idx < order.length) idx += 1;
@@ -99,34 +124,62 @@
 {#if !inSession}
 	<p class="rubric">Pray now</p>
 	<h1>How would you like to pray?</h1>
-	<div class="choices">
+
+	<section class="picker-group">
+		<p class="rubric">Everything</p>
 		<div class="card choice">
 			<h3>All prayers</h3>
-			<p class="muted">{$prayers.filter((p) => !p.archived && !p.answeredAt).length} prayers</p>
+			<p class="muted">{activeCount} {activeCount === 1 ? 'prayer' : 'prayers'}</p>
 			<div class="btns">
 				<button onclick={() => goto('/pray?all=1')}>In order</button>
 				<button class="quiet" onclick={() => goto('/pray?all=1&shuffle=1')}>Shuffled</button>
 			</div>
 		</div>
-		{#each $sets as s (s.id)}
-			<div class="card choice">
-				<h3>{s.name}</h3>
-				<p class="muted">{s.prayerIds.length} prayers</p>
-				<div class="btns">
-					<button onclick={() => goto(`/pray?set=${s.id}`)}>In order</button>
-					<button class="quiet" onclick={() => goto(`/pray?set=${s.id}&shuffle=1`)}>Shuffled</button>
-				</div>
+	</section>
+
+	{#if $sets.length > 0}
+		<section class="picker-group">
+			<p class="rubric">By set</p>
+			<div class="choices">
+				{#each $sets as s (s.id)}
+					<div class="card choice">
+						<h3>{s.name}</h3>
+						<p class="muted">{s.prayerIds.length} {s.prayerIds.length === 1 ? 'prayer' : 'prayers'}</p>
+						<div class="btns">
+							<button onclick={() => goto(`/pray?set=${s.id}`)}>In order</button>
+							<button class="quiet" onclick={() => goto(`/pray?set=${s.id}&shuffle=1`)}>Shuffled</button>
+						</div>
+					</div>
+				{/each}
 			</div>
-		{/each}
-	</div>
+		</section>
+	{/if}
+
+	{#if tagsWithPrayers.length > 0}
+		<section class="picker-group">
+			<p class="rubric">By tag</p>
+			<div class="choices">
+				{#each tagsWithPrayers as { tag, count } (tag.id)}
+					<div class="card choice">
+						<h3><span class="chip" style="--tag: {tag.color}">{tag.name}</span></h3>
+						<p class="muted">{count} {count === 1 ? 'prayer' : 'prayers'}</p>
+						<div class="btns">
+							<button onclick={() => goto(`/pray?tag=${tag.id}`)}>In order</button>
+							<button class="quiet" onclick={() => goto(`/pray?tag=${tag.id}&shuffle=1`)}>Shuffled</button>
+						</div>
+					</div>
+				{/each}
+			</div>
+		</section>
+	{/if}
 {:else if finished}
 	<div class="session">
 		<div class="pray-card amen">
-			<p class="rubric-light">Amen</p>
+			<p class="rubric-light">{order.length === 0 ? sessionLabel : `Amen · ${sessionLabel}`}</p>
 			<h2>{order.length === 0 ? 'Nothing to pray through here yet.' : 'You have prayed through them all.'}</h2>
 			<div class="btns">
-				<button class="on-dark" onclick={() => goto('/pray')}>Pray again</button>
-				<button class="on-dark quiet-dark" onclick={() => goto('/')}>Back to prayers</button>
+				<button class="on-dark" onclick={() => goto('/pray')}>Choose again</button>
+				<button class="on-dark quiet-dark" onclick={() => goto('/')}>Done</button>
 			</div>
 		</div>
 	</div>
@@ -140,7 +193,7 @@
 	>
 		{#key current.id}
 			<div class="pray-card" in:fly={{ x: 40, duration: 250 }}>
-				<p class="rubric-light">{idx + 1} of {order.length}</p>
+				<p class="rubric-light">{sessionLabel} · {idx + 1} of {order.length}</p>
 				<h2>{current.content.title}</h2>
 				{#if current.content.body}<p class="body">{current.content.body}</p>{/if}
 				{#if current.tagIds.length > 0}
@@ -181,10 +234,22 @@
 		font-size: 1.5rem;
 	}
 
+	.picker-group {
+		margin-top: 1.5rem;
+	}
+
+	.picker-group:first-of-type {
+		margin-top: 1rem;
+	}
+
 	.choices {
 		display: grid;
 		gap: 0.75rem;
-		margin-top: 1rem;
+		margin-top: 0.5rem;
+	}
+
+	.choice h3 .chip {
+		font-size: 0.9rem;
 	}
 
 	.choice h3 {
