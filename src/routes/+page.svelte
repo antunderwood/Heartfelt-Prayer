@@ -34,17 +34,19 @@
 			.sort((a, b) => (SECTION_ORDER.get(a.type) ?? 99) - (SECTION_ORDER.get(b.type) ?? 99))
 	);
 
-	// concertina: exactly one section open at a time. Combined with the scroll below
-	// (rather than two separate effects) so the auto-reopen write is guaranteed to be
-	// seen by the scroll check on its own immediate re-run, with no ordering ambiguity
-	// between effects that both depend on openType.
+	// open the first section by default, but only until the user actually clicks one —
+	// after that, closing the only open section should leave everything closed rather
+	// than snapping back open (that snap-back is what made the top section un-closable:
+	// closing it is setting openType to null, which this effect would otherwise treat
+	// as "nothing open yet" and immediately re-select the very same section)
 	$effect(() => {
-		if (openType === null && visibleReadings.length > 0) {
+		if (!userInteracted && openType === null && visibleReadings.length > 0) {
 			openType = visibleReadings[0].type;
-			return;
 		}
-		// scroll the open section's heading to the top, but only when a user action put
-		// it there (a click, or the fallback re-open above) — never the initial load
+	});
+
+	// scroll the opened section's heading to the top, but only for a user-driven open
+	$effect(() => {
 		if (!userInteracted || openType === null) return;
 		const el = sectionEls[openType];
 		if (!el) return;
