@@ -6,7 +6,7 @@ import { db } from '$lib/server/auth';
 export const GET: RequestHandler = async ({ locals, platform }) => {
 	const d1 = db(platform);
 	const uid = locals.userId!;
-	const [prayers, tags, sets, prayerTags, setPrayers] = await d1.batch([
+	const [prayers, tags, sets, prayerTags, setPrayers, user] = await d1.batch([
 		d1
 			.prepare(
 				'SELECT id, wrapped_dek, ciphertext, position, answered_at, archived, created_at, updated_at FROM prayers WHERE user_id = ? ORDER BY position'
@@ -23,13 +23,23 @@ export const GET: RequestHandler = async ({ locals, platform }) => {
 			.prepare(
 				'SELECT sp.set_id, sp.prayer_id, sp.position FROM set_prayers sp JOIN prayer_sets s ON s.id = sp.set_id WHERE s.user_id = ?'
 			)
-			.bind(uid)
+			.bind(uid),
+		d1.prepare('SELECT reading_prefs FROM users WHERE id = ?').bind(uid)
 	]);
+
+	let readingPrefs: Record<string, boolean> = {};
+	try {
+		readingPrefs = JSON.parse((user.results[0] as { reading_prefs?: string } | undefined)?.reading_prefs ?? '{}');
+	} catch {
+		// corrupt/missing prefs: fall back to all-enabled defaults rather than error
+	}
+
 	return json({
 		prayers: prayers.results,
 		tags: tags.results,
 		sets: sets.results,
 		prayerTags: prayerTags.results,
-		setPrayers: setPrayers.results
+		setPrayers: setPrayers.results,
+		readingPrefs
 	});
 };

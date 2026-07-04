@@ -1,4 +1,5 @@
-/** Device-local UI preferences (not synced, not sensitive). */
+/** Reading-section display helpers. The preference values themselves are synced
+ *  across devices via the `readingPrefs` store in stores.ts, not stored here. */
 
 export const READING_SECTIONS: { type: string; label: string }[] = [
 	{ type: 'first', label: 'First Reading' },
@@ -21,24 +22,7 @@ export function sectionLabel(type: string): string {
 	);
 }
 
-const KEY = 'readingSections';
-
 /** type -> enabled; unknown types default to enabled. */
-export function getEnabledSections(): Record<string, boolean> {
-	try {
-		return JSON.parse(localStorage.getItem(KEY) ?? '{}');
-	} catch {
-		return {};
-	}
-}
-
 export function isSectionEnabled(prefs: Record<string, boolean>, type: string): boolean {
 	return prefs[type] !== false;
-}
-
-export function setSectionEnabled(type: string, enabled: boolean): Record<string, boolean> {
-	const prefs = getEnabledSections();
-	prefs[type] = enabled;
-	localStorage.setItem(KEY, JSON.stringify(prefs));
-	return prefs;
 }

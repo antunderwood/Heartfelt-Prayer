@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { prayers } from '$lib/stores';
-	import { getEnabledSections, isSectionEnabled, SECTION_ORDER, sectionLabel } from '$lib/prefs';
+	import { prayers, readingPrefs } from '$lib/stores';
+	import { isSectionEnabled, SECTION_ORDER, sectionLabel } from '$lib/prefs';
 
 	interface Reading {
 		type: string;
@@ -14,10 +14,8 @@
 	let readings = $state<Reading[] | null>(null);
 	let loading = $state(true);
 	let openType = $state<string | null>(null);
-	let prefs = $state<Record<string, boolean>>({});
 
 	onMount(async () => {
-		prefs = getEnabledSections();
 		try {
 			const today = new Date().toISOString().slice(0, 10);
 			readings = (await api<{ readings: Reading[] | null }>('GET', `/api/reading?date=${today}`)).readings;
@@ -30,7 +28,7 @@
 
 	const visibleReadings = $derived(
 		(readings ?? [])
-			.filter((r) => isSectionEnabled(prefs, r.type))
+			.filter((r) => isSectionEnabled($readingPrefs, r.type))
 			.sort((a, b) => (SECTION_ORDER.get(a.type) ?? 99) - (SECTION_ORDER.get(b.type) ?? 99))
 	);
 

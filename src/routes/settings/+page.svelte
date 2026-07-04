@@ -1,8 +1,17 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { changePassword, getEmail, getKeepUnlocked, logout, offline, setKeepUnlocked } from '$lib/stores';
-	import { READING_SECTIONS, getEnabledSections, isSectionEnabled, setSectionEnabled } from '$lib/prefs';
+	import {
+		changePassword,
+		getEmail,
+		getKeepUnlocked,
+		logout,
+		offline,
+		readingPrefs,
+		setKeepUnlocked,
+		setReadingSectionEnabled
+	} from '$lib/stores';
+	import { READING_SECTIONS, isSectionEnabled } from '$lib/prefs';
 
 	let email = $state<string | null>(null);
 	let keepUnlocked = $state(true);
@@ -13,16 +22,13 @@
 	let pwError = $state(false);
 	let busy = $state(false);
 
-	let sectionPrefs = $state<Record<string, boolean>>({});
-
 	onMount(async () => {
 		email = await getEmail();
 		keepUnlocked = await getKeepUnlocked();
-		sectionPrefs = getEnabledSections();
 	});
 
 	function toggleSection(type: string) {
-		sectionPrefs = setSectionEnabled(type, !isSectionEnabled(sectionPrefs, type));
+		setReadingSectionEnabled(type, !isSectionEnabled($readingPrefs, type));
 	}
 
 	async function toggleKeep() {
@@ -91,7 +97,7 @@
 		<label class="check">
 			<input
 				type="checkbox"
-				checked={isSectionEnabled(sectionPrefs, s.type)}
+				checked={isSectionEnabled($readingPrefs, s.type)}
 				onchange={() => toggleSection(s.type)}
 			/>
 			{s.label}

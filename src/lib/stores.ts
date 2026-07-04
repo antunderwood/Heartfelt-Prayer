@@ -81,6 +81,7 @@ interface RawData {
 	sets: { id: string; name_ct: string; position: number }[];
 	prayerTags: { prayer_id: string; tag_id: string }[];
 	setPrayers: { set_id: string; prayer_id: string; position: number }[];
+	readingPrefs: Record<string, boolean>;
 }
 
 // ---------- stores ----------
@@ -89,6 +90,9 @@ export const authState = writable<AuthState>('unknown');
 export const prayers = writable<Prayer[]>([]);
 export const tags = writable<Tag[]>([]);
 export const sets = writable<PrayerSet[]>([]);
+/** Non-sensitive UI prefs (which reading sections to show), synced across devices in
+ *  plaintext, unlike everything else here. */
+export const readingPrefs = writable<Record<string, boolean>>({});
 /** false after a failed network fetch; UI switches to read-only messaging */
 export const offline = writable(false);
 
@@ -151,6 +155,7 @@ async function decryptAll(raw: RawData): Promise<void> {
 	prayers.set(decPrayers);
 	tags.set(decTags);
 	sets.set(decSets);
+	readingPrefs.set(raw.readingPrefs ?? {});
 }
 
 export async function loadData(): Promise<void> {
@@ -300,6 +305,7 @@ export async function logout(): Promise<void> {
 	prayers.set([]);
 	tags.set([]);
 	sets.set([]);
+	readingPrefs.set({});
 	authState.set('anon');
 }
 
@@ -410,6 +416,14 @@ export async function updateSet(
 export async function deleteSet(id: string): Promise<void> {
 	sets.update((ss) => ss.filter((s) => s.id !== id));
 	await mutate(() => api('DELETE', `/api/sets/${id}`));
+}
+
+// ---------- reading preferences ----------
+
+export async function setReadingSectionEnabled(type: string, enabled: boolean): Promise<void> {
+	const next = { ...get(readingPrefs), [type]: enabled };
+	readingPrefs.set(next);
+	await mutate(() => api('PUT', '/api/prefs', { readingSections: next }));
 }
 
 /** Muted liturgical palette for tag colours. */
