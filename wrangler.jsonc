@@ -1,0 +1,27 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "heartfelt-prayer",
+	"main": ".svelte-kit/cloudflare/_worker.js",
+	"compatibility_date": "2026-07-01",
+	"assets": {
+		"directory": ".svelte-kit/cloudflare",
+		"binding": "ASSETS"
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "heartfelt-prayer",
+			// Replace with the real id from `wrangler d1 create heartfelt-prayer` before deploying.
+			// Local dev (wrangler dev / vite dev) uses a local miniflare database regardless.
+			"database_id": "00000000-0000-0000-0000-000000000000"
+		}
+	],
+	"vars": {
+		// HMAC secret for fake KDF salts on unknown emails (anti account enumeration).
+		// Override in production with `wrangler secret put ENUM_SECRET`.
+		"ENUM_SECRET": "dev-only-secret"
+	},
+	"observability": {
+		"enabled": true
+	}
+}
