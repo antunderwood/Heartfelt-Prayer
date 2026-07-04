@@ -175,16 +175,20 @@
 	}
 
 	// the dragged card tracks the pointer directly via translateY; every other card
-	// slides (with a CSS transition) into the gap the drag has opened so far
+	// slides (with a CSS transition) into the gap the drag has opened so far.
+	// Everything below is recomputed from scratch against the fixed drag-start rects
+	// on every call, deliberately: no running/incremental state, so a drag that
+	// overshoots and is corrected mid-gesture (or simply moves upward) still lands
+	// exactly where the pointer currently is, in either direction.
 	function onDragMove(e: PointerEvent) {
 		if (!draggingId || dragFrom < 0) return;
 		const offsetY = e.clientY - dragStartY;
 		const dragged = dragRects[dragFrom];
+		const draggedMid = dragged.top + dragged.height / 2 + offsetY;
 
-		let to = dragFrom;
+		let to = 0;
 		dragRects.forEach((r, j) => {
-			if (j === dragFrom) return;
-			if (dragged.top + dragged.height / 2 + offsetY > r.top + r.height / 2) to = j;
+			if (j !== dragFrom && r.top + r.height / 2 < draggedMid) to++;
 		});
 		dragTo = to;
 
@@ -194,8 +198,8 @@
 			const el = itemEls[r.id];
 			if (!el) return;
 			let shift = 0;
-			if (dragFrom < to && j > dragFrom && j <= to) shift = -dragStep;
-			else if (dragFrom > to && j >= to && j < dragFrom) shift = dragStep;
+			if (j > dragFrom && draggedMid > r.top + r.height / 2) shift = -dragStep;
+			else if (j < dragFrom && draggedMid < r.top + r.height / 2) shift = dragStep;
 			el.style.transform = shift ? `translateY(${shift}px)` : '';
 		});
 	}
