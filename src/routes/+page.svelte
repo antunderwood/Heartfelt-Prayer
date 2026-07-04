@@ -17,6 +17,30 @@
 		type Prayer,
 		type PrayerContent
 	} from '$lib/stores';
+	import { onMount } from 'svelte';
+	import { api } from '$lib/api';
+
+	interface Reading {
+		type: string;
+		office: string;
+		citation: string;
+		verses: { v: string; t: string }[];
+	}
+
+	let readings = $state<Reading[] | null>(null);
+
+	onMount(async () => {
+		try {
+			const today = new Date().toISOString().slice(0, 10);
+			readings = (await api<{ readings: Reading[] | null }>('GET', `/api/reading?date=${today}`)).readings;
+		} catch {
+			readings = null; // the reading is a grace note, never an error state
+		}
+	});
+
+	function readingLabel(type: string): string {
+		return type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+	}
 
 	// view state
 	let filterTagId = $state<string | null>(null);
@@ -177,6 +201,27 @@
 </script>
 
 <svelte:head><title>Prayers — Heartfelt</title></svelte:head>
+
+{#if readings && readings.length > 0}
+	<section class="card lectionary">
+		<p class="rubric">Today's reading</p>
+		{#each readings as r, i (r.citation + r.type)}
+			<details open={i === 0}>
+				<summary>
+					<span class="citation">{r.citation}</span>
+					<span class="reading-type">{readingLabel(r.type)}</span>
+				</summary>
+				<div class="passage">
+					{#each r.verses as verse, vi (verse.v)}
+						<span class="verse"
+							>{#if vi > 0}<sup>{verse.v}</sup>{/if}{verse.t}
+						</span>
+					{/each}
+				</div>
+			</details>
+		{/each}
+	</section>
+{/if}
 
 <section>
 	<p class="rubric">Prayer sets</p>
@@ -350,6 +395,69 @@
 <style>
 	section {
 		margin-bottom: 1.25rem;
+	}
+
+	.lectionary {
+		margin-bottom: 1.75rem;
+	}
+
+	.lectionary details {
+		border-top: 1px solid var(--linen-deep);
+	}
+
+	.lectionary details:first-of-type {
+		border-top: none;
+	}
+
+	.lectionary summary {
+		cursor: pointer;
+		padding: 0.5rem 0;
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 0.75rem;
+		list-style: none;
+	}
+
+	.lectionary summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.citation {
+		font-family: var(--display);
+		font-size: 1.05rem;
+		font-weight: 550;
+	}
+
+	.reading-type {
+		font-size: 0.72rem;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: var(--ink-soft);
+	}
+
+	.passage {
+		font-family: var(--display);
+		font-weight: 400;
+		font-size: 1.05rem;
+		line-height: 1.75;
+		padding: 0.25rem 0 1rem;
+	}
+
+	.passage .verse sup {
+		color: var(--gold);
+		font-size: 0.65em;
+		margin-right: 0.25em;
+		font-family: var(--ui);
+	}
+
+	.passage::first-letter {
+		font-size: 2.6em;
+		float: left;
+		line-height: 0.85;
+		padding: 0.05em 0.08em 0 0;
+		color: var(--gold);
+		font-weight: 550;
 	}
 
 	.chips {
