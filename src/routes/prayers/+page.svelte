@@ -55,17 +55,16 @@
 			: []
 	);
 
-	// drag-to-reorder: dragOrder is a local working copy of ids, live while dragging;
-	// falls back to `visible` the rest of the time so no extra state is kept around
-	let dragOrder = $state<string[] | null>(null);
+	// drag-to-reorder: the DOM order never changes mid-drag, only lives as transforms
+	// (translateY) on the dragged card and the cards it displaces — a stripped-down FLIP.
+	// The real order is only committed once, on drop.
+	let itemEls: Record<string, HTMLLIElement> = {};
 	let draggingId = $state<string | null>(null);
-	let listEl: HTMLUListElement | undefined;
-
-	const displayList = $derived.by(() => {
-		if (!dragOrder) return visible;
-		const byId = new Map(visible.map((v) => [v.id, v]));
-		return dragOrder.map((id) => byId.get(id)).filter((p): p is Prayer => p !== undefined);
-	});
+	let dragFrom = -1;
+	let dragTo = -1;
+	let dragStartY = 0;
+	let dragRects: { id: string; top: number; height: number }[] = [];
+	let dragStep = 0; // card height + the list's row gap, i.e. how far a displaced card slides
 
 	function tagById(id: string) {
 		return $tags.find((t) => t.id === id);
@@ -154,39 +153,72 @@
 		await commitVisibleOrder(ids);
 	}
 
-	function startDrag(e: PointerEvent, p: Prayer) {
+	function startDrag(e: PointerEvent, id: string) {
 		if ($offline || visible.length < 2) return;
 		e.preventDefault();
-		draggingId = p.id;
-		dragOrder = visible.map((v) => v.id);
+		const ids = visible.map((v) => v.id);
+		dragFrom = ids.indexOf(id);
+		dragTo = dragFrom;
+		dragStartY = e.clientY;
+		dragRects = ids.map((rid) => {
+			const rect = itemEls[rid].getBoundingClientRect();
+			return { id: rid, top: rect.top, height: rect.height };
+		});
+		dragStep =
+			dragRects.length > 1 ? dragRects[1].top - (dragRects[0].top + dragRects[0].height) + dragRects[dragFrom].height : 0;
+		draggingId = id;
+		const el = itemEls[id];
+		el.style.transition = 'none';
+		el.style.zIndex = '5';
+		el.style.transform = 'scale(1.02)'; // the "lift", felt before any movement
 		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 	}
 
-	// as the pointer passes each row's midpoint, the dragged id slots in just after it
+	// the dragged card tracks the pointer directly via translateY; every other card
+	// slides (with a CSS transition) into the gap the drag has opened so far
 	function onDragMove(e: PointerEvent) {
-		if (!draggingId || !dragOrder || !listEl) return;
-		const items = [...listEl.querySelectorAll<HTMLLIElement>(':scope > li[data-id]')];
-		const from = dragOrder.indexOf(draggingId);
-		let to = from;
-		items.forEach((item, i) => {
-			if (item.dataset.id === draggingId) return;
-			const rect = item.getBoundingClientRect();
-			if (e.clientY > rect.top + rect.height / 2) to = i;
+		if (!draggingId || dragFrom < 0) return;
+		const offsetY = e.clientY - dragStartY;
+		const dragged = dragRects[dragFrom];
+
+		let to = dragFrom;
+		dragRects.forEach((r, j) => {
+			if (j === dragFrom) return;
+			if (dragged.top + dragged.height / 2 + offsetY > r.top + r.height / 2) to = j;
 		});
-		if (to !== from) {
-			const next = [...dragOrder];
-			next.splice(from, 1);
-			next.splice(to, 0, draggingId);
-			dragOrder = next;
-		}
+		dragTo = to;
+
+		itemEls[draggingId].style.transform = `translateY(${offsetY}px) scale(1.02)`;
+		dragRects.forEach((r, j) => {
+			if (j === dragFrom) return;
+			const el = itemEls[r.id];
+			if (!el) return;
+			let shift = 0;
+			if (dragFrom < to && j > dragFrom && j <= to) shift = -dragStep;
+			else if (dragFrom > to && j >= to && j < dragFrom) shift = dragStep;
+			el.style.transform = shift ? `translateY(${shift}px)` : '';
+		});
 	}
 
 	async function endDrag() {
-		const ids = dragOrder;
-		const id = draggingId;
-		dragOrder = null;
+		if (!draggingId || dragFrom < 0) return;
+		const ids = visible.map((v) => v.id);
+		const [moved] = ids.splice(dragFrom, 1);
+		ids.splice(dragTo, 0, moved);
+
+		for (const r of dragRects) {
+			const el = itemEls[r.id];
+			if (!el) continue;
+			el.style.transition = '';
+			el.style.zIndex = '';
+			el.style.transform = '';
+		}
 		draggingId = null;
-		if (!ids || !id) return;
+		dragFrom = -1;
+		dragTo = -1;
+		dragRects = [];
+		dragStep = 0;
+
 		if (ids.join() !== visible.map((v) => v.id).join()) await commitVisibleOrder(ids);
 	}
 
@@ -373,9 +405,9 @@
 	</div>
 {/if}
 
-<ul class="prayer-list" bind:this={listEl}>
-	{#each displayList as p, i (p.id)}
-		<li class="card prayer" class:dragging={draggingId === p.id} data-id={p.id}>
+<ul class="prayer-list" class:dragging-active={draggingId !== null}>
+	{#each visible as p, i (p.id)}
+		<li class="card prayer" class:dragging={draggingId === p.id} bind:this={itemEls[p.id]}>
 			{#if editingId === p.id}
 				{@render editor()}
 			{:else}
@@ -384,7 +416,7 @@
 						class="drag-handle"
 						aria-label="Drag to reorder"
 						disabled={$offline || visible.length < 2}
-						onpointerdown={(e) => startDrag(e, p)}
+						onpointerdown={(e) => startDrag(e, p.id)}
 						onpointermove={onDragMove}
 						onpointerup={endDrag}
 						onpointercancel={endDrag}
@@ -392,7 +424,7 @@
 					<h3>{p.content.title}</h3>
 					<div class="order-btns">
 						<button class="icon" onclick={() => move(p, -1)} disabled={i === 0 || $offline} aria-label="Move up">↑</button>
-						<button class="icon" onclick={() => move(p, 1)} disabled={i === displayList.length - 1 || $offline} aria-label="Move down">↓</button>
+						<button class="icon" onclick={() => move(p, 1)} disabled={i === visible.length - 1 || $offline} aria-label="Move down">↓</button>
 					</div>
 				</div>
 				{#if p.content.body}<p class="body">{p.content.body}</p>{/if}
@@ -642,9 +674,13 @@
 		cursor: default;
 	}
 
+	.prayer-list.dragging-active li:not(.dragging) {
+		transition: transform 150ms ease;
+	}
+
 	.prayer.dragging {
-		opacity: 0.6;
-		box-shadow: 0 6px 20px #23294633;
+		position: relative;
+		box-shadow: 0 12px 28px #23294640;
 	}
 
 	.order-btns {
