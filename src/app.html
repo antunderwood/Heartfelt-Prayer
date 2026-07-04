@@ -8,7 +8,9 @@
 		<link rel="manifest" href="/manifest.webmanifest" />
 		<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
 		<link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png" />
-		<link rel="apple-touch-icon" href="/icons/icon-192.png" />
+		<!-- iOS applies its own corner-rounding mask on top of this, so it must be a full-bleed,
+		     opaque square with no transparency or pre-rounded corners of its own -->
+		<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
