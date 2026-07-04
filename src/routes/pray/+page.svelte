@@ -217,9 +217,13 @@
 					</div>
 				{:else}
 					<div class="controls">
-						<button class="on-dark quiet-dark" onclick={prev} disabled={idx === 0}>Previous</button>
-						<button class="on-dark answered-btn" onclick={startAnswer} disabled={$offline}>Answered</button>
-						<button class="on-dark" onclick={next}>{idx === order.length - 1 ? 'Finish' : 'Next'}</button>
+						<button class="on-dark answered-btn full-width" onclick={startAnswer} disabled={$offline}>
+							Mark as answered
+						</button>
+						<div class="nav-row">
+							<button class="on-dark quiet-dark" onclick={prev} disabled={idx === 0}>Previous</button>
+							<button class="on-dark" onclick={next}>{idx === order.length - 1 ? 'Finish' : 'Next'}</button>
+						</div>
 					</div>
 				{/if}
 			</div>
@@ -332,6 +336,16 @@
 	}
 
 	.controls {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+	}
+
+	.full-width {
+		width: 100%;
+	}
+
+	.nav-row {
 		display: flex;
 		justify-content: space-between;
 		gap: 0.5rem;

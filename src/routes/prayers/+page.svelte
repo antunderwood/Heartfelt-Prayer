@@ -607,6 +607,7 @@
 
 	.set-tools {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.5rem;
 		margin-top: 0.6rem;
 		align-items: center;
@@ -632,6 +633,7 @@
 
 	.list-actions {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.5rem;
 		align-items: baseline;
 	}
@@ -771,6 +773,7 @@
 
 	.editor-actions {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.5rem;
 		margin-top: 1rem;
 	}
