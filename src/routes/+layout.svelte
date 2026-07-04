@@ -63,8 +63,9 @@
 		<header>
 			<a class="wordmark" href="/">Heartfelt</a>
 			<nav>
-				<a href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>Prayers</a>
+				<a href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>Today</a>
 				<a href="/pray" aria-current={page.url.pathname === '/pray' ? 'page' : undefined}>Pray</a>
+				<a href="/prayers" aria-current={page.url.pathname === '/prayers' ? 'page' : undefined}>Prayers</a>
 				<a href="/answered" aria-current={page.url.pathname === '/answered' ? 'page' : undefined}>Answered</a>
 				<a href="/settings" aria-current={page.url.pathname === '/settings' ? 'page' : undefined}>Settings</a>
 			</nav>
@@ -124,7 +125,8 @@
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
-		gap: 1rem;
+		gap: 0.5rem 1rem;
+		flex-wrap: wrap;
 		padding: 0.5rem 0 1rem;
 		border-bottom: 1px solid var(--gold-soft);
 		margin-bottom: 1.5rem;
@@ -132,7 +134,8 @@
 
 	nav {
 		display: flex;
-		gap: 1rem;
+		flex-wrap: wrap;
+		gap: 0.35rem 1rem;
 		font-size: 0.9rem;
 	}
 

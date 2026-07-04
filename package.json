@@ -11,7 +11,7 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test": "vitest run",
-		"cf-types": "wrangler types src/worker-configuration.d.ts && sed -i '' '/mainModule/d' src/worker-configuration.d.ts"
+		"cf-types": "wrangler types src/worker-configuration.d.ts && node -e \"const fs=require('fs');const p='src/worker-configuration.d.ts';fs.writeFileSync(p,fs.readFileSync(p,'utf8').split('\\n').filter(l=>!l.includes('mainModule')).join('\\n'))\""
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-cloudflare": "^7",

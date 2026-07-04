@@ -53,13 +53,29 @@ SHARP_IGNORE_GLOBAL_LIBVIPS=1 npm install
 
 ## Deploy
 
+One-time setup:
+
 ```sh
 npx wrangler login
 npx wrangler d1 create heartfelt-prayer     # copy database_id into wrangler.jsonc
-npx wrangler d1 migrations apply heartfelt-prayer --remote
 npx wrangler secret put ENUM_SECRET         # any long random string
+```
+
+Manual deploy:
+
+```sh
+npx wrangler d1 migrations apply heartfelt-prayer --remote
 npm run build && npx wrangler deploy
 ```
+
+Continuous deploy: `.github/workflows/deploy.yml` runs tests, type checks and the build on
+every push and pull request; on a push to `main` that passes, it applies D1 migrations and
+deploys. It needs two repository secrets (GitHub repo, Settings, Secrets and variables,
+Actions):
+
+- `CLOUDFLARE_API_TOKEN`: create at dash.cloudflare.com, My Profile, API Tokens, using the
+  "Edit Cloudflare Workers" template, and add the account-level `D1: Edit` permission.
+- `CLOUDFLARE_ACCOUNT_ID`: shown on the right of any zone overview, or `npx wrangler whoami`.
 
 ## Daily reading
 

@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { changePassword, getEmail, getKeepUnlocked, logout, offline, setKeepUnlocked } from '$lib/stores';
+	import { READING_SECTIONS, getEnabledSections, isSectionEnabled, setSectionEnabled } from '$lib/prefs';
 
 	let email = $state<string | null>(null);
 	let keepUnlocked = $state(true);
@@ -12,10 +13,17 @@
 	let pwError = $state(false);
 	let busy = $state(false);
 
+	let sectionPrefs = $state<Record<string, boolean>>({});
+
 	onMount(async () => {
 		email = await getEmail();
 		keepUnlocked = await getKeepUnlocked();
+		sectionPrefs = getEnabledSections();
 	});
+
+	function toggleSection(type: string) {
+		sectionPrefs = setSectionEnabled(type, !isSectionEnabled(sectionPrefs, type));
+	}
 
 	async function toggleKeep() {
 		keepUnlocked = !keepUnlocked;
@@ -70,6 +78,25 @@
 		On: your prayers open without a password on this device. Off: the key is held in memory only
 		and you re-enter your password whenever the app reloads.
 	</p>
+</div>
+
+<div class="card block">
+	<h3>Daily reading</h3>
+	<p class="muted small">
+		Choose which parts of the lectionary appear on the Today page. Weekdays follow the daily
+		office (Old Testament, psalms, New Testament, Gospel); Sundays follow the Revised Common
+		Lectionary (First Reading, Psalm, Second Reading, Gospel).
+	</p>
+	{#each READING_SECTIONS as s (s.type)}
+		<label class="check">
+			<input
+				type="checkbox"
+				checked={isSectionEnabled(sectionPrefs, s.type)}
+				onchange={() => toggleSection(s.type)}
+			/>
+			{s.label}
+		</label>
+	{/each}
 </div>
 
 <form class="card block" onsubmit={submitPassword}>
