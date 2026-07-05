@@ -9,10 +9,17 @@
 		logout,
 		offline,
 		readingPrefs,
+		setDailyReadingMode,
 		setKeepUnlocked,
 		setReadingSectionEnabled
 	} from '$lib/stores';
-	import { READING_SECTIONS, isSectionEnabled } from '$lib/prefs';
+	import { READING_SECTIONS, dailyReadingMode, isSectionEnabled, type DailyReadingMode } from '$lib/prefs';
+
+	const DAILY_READING_OPTIONS: { mode: DailyReadingMode; label: string }[] = [
+		{ mode: 'verse', label: 'Verse of the day only' },
+		{ mode: 'full', label: 'The fuller Bible reading only' },
+		{ mode: 'both', label: 'Both' }
+	];
 
 	let email = $state<string | null>(null);
 	let keepUnlocked = $state(true);
@@ -89,21 +96,36 @@
 
 <div class="card block">
 	<h3>Daily reading</h3>
-	<p class="muted small">
-		Choose which parts of the lectionary appear on the Today page. Weekdays follow the daily
-		office (Old Testament, psalms, New Testament, Gospel); Sundays follow the Revised Common
-		Lectionary (First Reading, Psalm, Second Reading, Gospel).
-	</p>
-	{#each READING_SECTIONS as s (s.type)}
+	<p class="muted small">On the Today page, show:</p>
+	{#each DAILY_READING_OPTIONS as o (o.mode)}
 		<label class="check">
 			<input
-				type="checkbox"
-				checked={isSectionEnabled($readingPrefs, s.type)}
-				onchange={() => toggleSection(s.type)}
+				type="radio"
+				name="daily-reading-mode"
+				checked={dailyReadingMode($readingPrefs) === o.mode}
+				onchange={() => setDailyReadingMode(o.mode)}
 			/>
-			{s.label}
+			{o.label}
 		</label>
 	{/each}
+
+	{#if dailyReadingMode($readingPrefs) !== 'verse'}
+		<p class="muted small subsection">
+			Which parts of the fuller reading appear. Weekdays follow the daily office (Old
+			Testament, psalms, New Testament, Gospel); Sundays follow the Revised Common
+			Lectionary (First Reading, Psalm, Second Reading, Gospel).
+		</p>
+		{#each READING_SECTIONS as s (s.type)}
+			<label class="check">
+				<input
+					type="checkbox"
+					checked={isSectionEnabled($readingPrefs, s.type)}
+					onchange={() => toggleSection(s.type)}
+				/>
+				{s.label}
+			</label>
+		{/each}
+	{/if}
 </div>
 
 <form class="card block" onsubmit={submitPassword}>
@@ -154,6 +176,12 @@
 
 	.small {
 		font-size: 0.85rem;
+	}
+
+	.subsection {
+		margin-top: 1rem;
+		padding-top: 0.75rem;
+		border-top: 1px solid var(--linen-deep);
 	}
 
 	.ok {

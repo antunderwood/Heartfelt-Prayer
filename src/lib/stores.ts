@@ -424,6 +424,17 @@ export async function setReadingSectionEnabled(type: string, enabled: boolean): 
 	await mutate(() => api('PUT', '/api/prefs', { readingSections: next }));
 }
 
+/** Verse of the day / the fuller lectionary reading / both, on the Today page. */
+export async function setDailyReadingMode(mode: 'verse' | 'full' | 'both'): Promise<void> {
+	const next = {
+		...get(readingPrefs),
+		showVerseOfDay: mode === 'verse' || mode === 'both',
+		showLectionary: mode === 'full' || mode === 'both'
+	};
+	readingPrefs.set(next);
+	await mutate(() => api('PUT', '/api/prefs', { readingSections: next }));
+}
+
 /** Muted liturgical palette for tag colours. */
 export const TAG_COLORS = [
 	'#a64b3c', // clay

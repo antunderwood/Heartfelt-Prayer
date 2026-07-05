@@ -26,3 +26,15 @@ export function sectionLabel(type: string): string {
 export function isSectionEnabled(prefs: Record<string, boolean>, type: string): boolean {
 	return prefs[type] !== false;
 }
+
+export type DailyReadingMode = 'verse' | 'full' | 'both';
+
+/** Both parts default on; if a user somehow ends up with neither, fall back to the
+ *  fuller reading rather than showing nothing. */
+export function dailyReadingMode(prefs: Record<string, boolean>): DailyReadingMode {
+	const verse = isSectionEnabled(prefs, 'showVerseOfDay');
+	const full = isSectionEnabled(prefs, 'showLectionary');
+	if (verse && full) return 'both';
+	if (verse && !full) return 'verse';
+	return 'full';
+}

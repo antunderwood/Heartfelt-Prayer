@@ -213,3 +213,67 @@ export async function getDailyReading(d1: D1Database, date: string): Promise<Res
 		return null; // never let the reading break the app
 	}
 }
+
+// ---------- verse of the day ----------
+
+/** A fixed rotation of well-known verses, one per day-of-year (wraps after 366, so it
+ *  repeats yearly rather than needing fresh curation forever). References only — the
+ *  actual text is resolved fresh from the BSB, same as the lectionary reading above, so
+ *  there is no separate translation or licensing concern to track. */
+const VERSE_OF_DAY_REFS: string[] = [
+	'John 3:16', 'Psalm 23:1', 'Psalm 23:4', 'Philippians 4:13', 'Philippians 4:6-7',
+	'Jeremiah 29:11', 'Romans 8:28', 'Romans 8:38-39', 'Romans 12:2', 'Proverbs 3:5-6',
+	'Isaiah 41:10', 'Isaiah 40:31', 'Isaiah 53:5', 'Isaiah 26:3', 'Joshua 1:9',
+	'2 Corinthians 5:17', '2 Corinthians 12:9', 'Psalm 46:1', 'Psalm 46:10', 'Matthew 11:28',
+	'Matthew 6:33', 'Matthew 28:19-20', 'Matthew 5:14-16', 'Psalm 119:105', 'Galatians 2:20',
+	'Galatians 5:22-23', '1 Peter 5:7', 'Psalm 27:1', 'Deuteronomy 31:6', 'Romans 15:13',
+	'Romans 10:9', '2 Timothy 1:7', 'Psalm 34:18', 'Hebrews 11:1', 'Hebrews 13:5',
+	'John 14:6', 'John 14:27', 'John 16:33', 'John 15:5', 'John 1:1',
+	'Psalm 91:1-2', 'Ephesians 2:8-9', 'Ephesians 6:10-11', 'James 1:2-3', 'James 4:7',
+	'1 Corinthians 13:4-7', '1 Corinthians 10:13', 'Psalm 37:4', 'Psalm 121:1-2', 'Psalm 139:14',
+	'Colossians 3:23', 'Proverbs 16:3', 'Lamentations 3:22-23', '1 John 4:19', '1 John 1:9',
+	'Zephaniah 3:17', 'Psalm 55:22', 'Romans 5:8', 'Micah 6:8', 'Genesis 1:1',
+	'Exodus 14:14', 'Numbers 6:24-26', 'Psalm 100:1-3', 'Psalm 103:1-2', 'Psalm 118:24',
+	'Proverbs 22:6', 'Ecclesiastes 3:1', 'Isaiah 55:8-9', 'Isaiah 9:6', 'Jeremiah 17:7-8',
+	'Habakkuk 3:19', 'Malachi 3:10', 'Matthew 7:7', 'Matthew 22:37-39', 'Mark 11:24',
+	'Luke 1:37', 'Luke 6:31', 'John 8:32', 'John 10:10', 'John 13:34-35',
+	'Acts 1:8', 'Romans 1:16', 'Romans 6:23', 'Romans 12:12', '1 Corinthians 15:58',
+	'2 Corinthians 4:16-18', '2 Corinthians 9:7', 'Galatians 6:9', 'Ephesians 3:20', 'Ephesians 4:32',
+	'Philippians 1:6', 'Philippians 2:3-4', 'Philippians 4:8', 'Colossians 3:2', '1 Thessalonians 5:16-18',
+	'1 Timothy 4:12', '2 Timothy 3:16-17', 'Titus 3:5', 'Hebrews 4:12', 'Hebrews 12:1-2',
+	'James 1:5', 'James 1:17', '1 Peter 2:9', '1 Peter 3:15', '2 Peter 1:3',
+	'1 John 3:1', '1 John 4:7-8', 'Revelation 21:4', 'Revelation 3:20'
+];
+
+function dayOfYear(date: string): number {
+	const d = new Date(date + 'T00:00:00Z');
+	const start = Date.UTC(d.getUTCFullYear(), 0, 1);
+	return Math.floor((d.getTime() - start) / 86_400_000) + 1;
+}
+
+export async function getVerseOfDay(d1: D1Database, date: string): Promise<ResolvedReading | null> {
+	const doy = dayOfYear(date);
+	const cached = await d1
+		.prepare('SELECT json FROM verse_of_day_cache WHERE day_of_year = ?')
+		.bind(doy)
+		.first<{ json: string }>();
+	if (cached) return JSON.parse(cached.json) as ResolvedReading;
+
+	const citation = VERSE_OF_DAY_REFS[(doy - 1) % VERSE_OF_DAY_REFS.length];
+	try {
+		const parsed = parseCitation(citation);
+		if (!parsed) return null; // shouldn't happen against our own curated list
+		const verses = await resolvePassage(parsed, citation);
+		if (verses.length === 0) return null;
+
+		const resolved: ResolvedReading = { type: 'verse_of_day', office: 'daily', citation, verses };
+		await d1
+			.prepare('INSERT OR IGNORE INTO verse_of_day_cache (day_of_year, json, created_at) VALUES (?, ?, ?)')
+			.bind(doy, JSON.stringify(resolved), Date.now())
+			.run();
+		return resolved;
+	} catch (e) {
+		console.log(`verse of the day failed for day ${doy}: ${e}`);
+		return null; // never let this break the app
+	}
+}

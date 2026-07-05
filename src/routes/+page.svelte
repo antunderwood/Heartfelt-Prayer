@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { prayers, readingPrefs } from '$lib/stores';
-	import { isSectionEnabled, SECTION_ORDER, sectionLabel } from '$lib/prefs';
+	import { SECTION_ORDER, dailyReadingMode, isSectionEnabled, sectionLabel } from '$lib/prefs';
 
 	interface Reading {
 		type: string;
@@ -12,6 +12,7 @@
 	}
 
 	let readings = $state<Reading[] | null>(null);
+	let verseOfDay = $state<Reading | null>(null);
 	let loading = $state(true);
 	let openType = $state<string | null>(null);
 	let userInteracted = $state(false);
@@ -20,13 +21,23 @@
 	onMount(async () => {
 		try {
 			const today = new Date().toISOString().slice(0, 10);
-			readings = (await api<{ readings: Reading[] | null }>('GET', `/api/reading?date=${today}`)).readings;
+			const res = await api<{ readings: Reading[] | null; verseOfDay: Reading | null }>(
+				'GET',
+				`/api/reading?date=${today}`
+			);
+			readings = res.readings;
+			verseOfDay = res.verseOfDay;
 		} catch {
 			readings = null; // the reading is a grace note, never an error state
+			verseOfDay = null;
 		} finally {
 			loading = false;
 		}
 	});
+
+	const mode = $derived(dailyReadingMode($readingPrefs));
+	const showVerse = $derived(mode === 'verse' || mode === 'both');
+	const showFull = $derived(mode === 'full' || mode === 'both');
 
 	const visibleReadings = $derived(
 		(readings ?? [])
@@ -76,33 +87,45 @@
 
 {#if loading}
 	<div class="card empty"><p class="muted">Fetching today's reading…</p></div>
-{:else if visibleReadings.length > 0}
-	<section class="card lectionary">
-		<p class="rubric">Today's reading</p>
-		{#each visibleReadings as r (r.type + r.citation)}
-			<details open={openType === r.type} bind:this={sectionEls[r.type]}>
-				<summary onclick={(e) => toggle(r.type, e)}>
-					<span class="citation">{r.citation}</span>
-					<span class="reading-type">{sectionLabel(r.type)}</span>
-				</summary>
-				<div class="passage">
-					{#each r.verses as verse, vi (verse.v)}
-						<span class="verse"
-							>{#if vi > 0}<sup>{verse.v}</sup>{/if}{verse.t}
-						</span>
-					{/each}
-				</div>
-			</details>
-		{/each}
-	</section>
-{:else if readings === null}
-	<div class="card empty">
-		<p class="muted">No reading today (the lectionary service is unreachable). Prayer waits all the same.</p>
-	</div>
 {:else}
-	<div class="card empty">
-		<p class="muted">All reading sections are switched off. Turn them back on in Settings.</p>
-	</div>
+	{#if showVerse && verseOfDay}
+		<section class="card verse-of-day">
+			<p class="rubric">Verse of the day</p>
+			<p class="votd-citation">{verseOfDay.citation}</p>
+			<p class="votd-text">{verseOfDay.verses.map((v) => v.t).join(' ')}</p>
+		</section>
+	{/if}
+
+	{#if showFull}
+		{#if visibleReadings.length > 0}
+			<section class="card lectionary">
+				<p class="rubric">Today's reading</p>
+				{#each visibleReadings as r (r.type + r.citation)}
+					<details open={openType === r.type} bind:this={sectionEls[r.type]}>
+						<summary onclick={(e) => toggle(r.type, e)}>
+							<span class="citation">{r.citation}</span>
+							<span class="reading-type">{sectionLabel(r.type)}</span>
+						</summary>
+						<div class="passage">
+							{#each r.verses as verse, vi (verse.v)}
+								<span class="verse"
+									>{#if vi > 0}<sup>{verse.v}</sup>{/if}{verse.t}
+								</span>
+							{/each}
+						</div>
+					</details>
+				{/each}
+			</section>
+		{:else if readings === null}
+			<div class="card empty">
+				<p class="muted">No reading today (the lectionary service is unreachable). Prayer waits all the same.</p>
+			</div>
+		{:else}
+			<div class="card empty">
+				<p class="muted">All reading sections are switched off. Turn them back on in Settings.</p>
+			</div>
+		{/if}
+	{/if}
 {/if}
 
 <hr class="hairline" />
@@ -131,6 +154,25 @@
 	h1 {
 		font-size: 1.6rem;
 		margin-bottom: 1.25rem;
+	}
+
+	.verse-of-day {
+		margin-bottom: 1.25rem;
+	}
+
+	.votd-citation {
+		font-family: var(--display);
+		font-size: 1.05rem;
+		font-weight: 550;
+		margin: 0 0 0.5rem;
+	}
+
+	.votd-text {
+		font-family: var(--display);
+		font-size: 1.15rem;
+		font-style: italic;
+		line-height: 1.6;
+		margin: 0;
 	}
 
 	.lectionary details {
