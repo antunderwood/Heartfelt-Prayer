@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { signup } from '$lib/stores';
+	import { MIN_PASSWORD_LENGTH, signup } from '$lib/stores';
 
 	let email = $state('');
 	let password = $state('');
@@ -14,8 +14,8 @@
 	async function handleSubmit(e: SubmitEvent) {
 		e.preventDefault();
 		error = '';
-		if (password.length < 10) {
-			error = 'Use at least 10 characters. Your password protects your prayers themselves, not just your account.';
+		if (password.length < MIN_PASSWORD_LENGTH) {
+			error = `Use at least ${MIN_PASSWORD_LENGTH} characters. Your password protects your prayers themselves, not just your account.`;
 			return;
 		}
 		if (password !== confirm) {

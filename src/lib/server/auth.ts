@@ -1,25 +1,13 @@
 import { error } from '@sveltejs/kit';
+import { b64, unb64 } from '../base64';
+
+export { b64, unb64 };
 
 const SESSION_DAYS = 30;
 
 export function db(platform: App.Platform | undefined): D1Database {
 	if (!platform?.env?.DB) throw error(500, 'database unavailable');
 	return platform.env.DB;
-}
-
-// ---------- encoding ----------
-
-export function b64(bytes: Uint8Array): string {
-	let s = '';
-	for (const b of bytes) s += String.fromCharCode(b);
-	return btoa(s);
-}
-
-export function unb64(s: string): Uint8Array {
-	const bin = atob(s);
-	const out = new Uint8Array(bin.length);
-	for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-	return out;
 }
 
 // ---------- validation ----------
@@ -41,6 +29,10 @@ export function isEmail(v: unknown): v is string {
 
 export function isUuid(v: unknown): v is string {
 	return typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
+}
+
+export function isUuidArray(v: unknown, maxLength: number): v is string[] {
+	return Array.isArray(v) && v.length <= maxLength && v.every(isUuid);
 }
 
 // ---------- hashing ----------

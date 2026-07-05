@@ -2,6 +2,7 @@ import { get, writable } from 'svelte/store';
 import { api, ApiError } from './api';
 import {
 	KDF_ITERATIONS,
+	MIN_PASSWORD_LENGTH,
 	b64,
 	clearKeys,
 	decryptContent,
@@ -21,6 +22,8 @@ import {
 	wrapAccountKey
 } from './crypto';
 import { idbClear, idbGet, idbPut } from './idb';
+
+export { MIN_PASSWORD_LENGTH };
 
 // ---------- types ----------
 
@@ -176,11 +179,6 @@ export async function loadData(): Promise<void> {
 	}
 }
 
-/** Refetch after a failed optimistic mutation to resync. */
-export async function resync(): Promise<void> {
-	await loadData();
-}
-
 // ---------- auth ----------
 
 async function saveAuthMeta(meta: AuthMeta): Promise<void> {
@@ -315,7 +313,7 @@ async function mutate(action: () => Promise<unknown>): Promise<void> {
 	try {
 		await action();
 	} catch (e) {
-		await resync();
+		await loadData(); // resync after a failed optimistic update
 		throw e;
 	}
 }

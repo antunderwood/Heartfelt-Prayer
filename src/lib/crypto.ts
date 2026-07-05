@@ -13,25 +13,16 @@
  * reactive state ever holds a key.
  */
 import { WORDS } from './wordlist';
+import { b64, unb64 } from './base64';
+
+export { b64, unb64 };
 
 export const KDF_ITERATIONS = 600_000;
+/** A password protects the prayers themselves, not just the account, so this floor
+ *  is deliberately higher than a typical login-only minimum. */
+export const MIN_PASSWORD_LENGTH = 10;
 const AES = { name: 'AES-GCM', length: 256 } as const;
 const IV_BYTES = 12;
-
-// ---------- base64 ----------
-
-export function b64(bytes: Uint8Array): string {
-	let s = '';
-	for (const b of bytes) s += String.fromCharCode(b);
-	return btoa(s);
-}
-
-export function unb64(s: string): Uint8Array {
-	const bin = atob(s);
-	const out = new Uint8Array(bin.length);
-	for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-	return out;
-}
 
 // ---------- random material ----------
 

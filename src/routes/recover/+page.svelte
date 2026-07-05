@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { recoverWithPhrase } from '$lib/stores';
+	import { MIN_PASSWORD_LENGTH, recoverWithPhrase } from '$lib/stores';
 
 	let email = $state('');
 	let phrase = $state('');
@@ -17,8 +17,8 @@
 			error = 'The recovery phrase is twelve words.';
 			return;
 		}
-		if (newPw.length < 10) {
-			error = 'Use at least 10 characters for the new password.';
+		if (newPw.length < MIN_PASSWORD_LENGTH) {
+			error = `Use at least ${MIN_PASSWORD_LENGTH} characters for the new password.`;
 			return;
 		}
 		if (newPw !== confirmPw) {

@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { db, isB64, isUuid } from '$lib/server/auth';
+import { db, isB64, isUuid, isUuidArray } from '$lib/server/auth';
 
 /** Update a set's name and/or its full membership + order in one call. */
 export const PUT: RequestHandler = async ({ request, params, locals, platform }) => {
@@ -23,11 +23,7 @@ export const PUT: RequestHandler = async ({ request, params, locals, platform })
 		);
 	}
 	if (body.prayerIds !== undefined) {
-		if (
-			!Array.isArray(body.prayerIds) ||
-			body.prayerIds.length > 5000 ||
-			!(body.prayerIds as unknown[]).every(isUuid)
-		) {
+		if (!isUuidArray(body.prayerIds, 5000)) {
 			return json({ error: 'invalid prayerIds' }, { status: 400 });
 		}
 		stmts.push(d1.prepare('DELETE FROM set_prayers WHERE set_id = ?').bind(params.id));

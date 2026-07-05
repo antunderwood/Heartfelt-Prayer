@@ -59,7 +59,10 @@
 {:else if $authState === 'unlocked'}
 	<div class="frame">
 		<header>
-			<a class="wordmark" href="/">Heartfelt</a>
+			<a class="wordmark" href="/">
+				<img src="/icons/icon-192.png" alt="" width="28" height="28" />
+				Heartfelt
+			</a>
 			<nav>
 				<a href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>Today</a>
 				<a href="/pray" aria-current={page.url.pathname === '/pray' ? 'page' : undefined}>Pray</a>
@@ -99,6 +102,16 @@
 		font-weight: 620;
 		font-size: 1.5rem;
 		text-decoration: none;
+	}
+
+	header .wordmark {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	header .wordmark img {
+		display: block;
 	}
 
 	.actions {

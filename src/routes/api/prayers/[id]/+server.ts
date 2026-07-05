@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { db, isB64, isUuid } from '$lib/server/auth';
+import { db, isB64, isUuid, isUuidArray } from '$lib/server/auth';
 
 export const PUT: RequestHandler = async ({ request, params, locals, platform }) => {
 	const d1 = db(platform);
@@ -42,8 +42,7 @@ export const PUT: RequestHandler = async ({ request, params, locals, platform })
 		);
 	}
 	if (body.tagIds !== undefined) {
-		if (!Array.isArray(body.tagIds) || body.tagIds.length > 100 || !(body.tagIds as unknown[]).every(isUuid))
-			return json({ error: 'invalid tagIds' }, { status: 400 });
+		if (!isUuidArray(body.tagIds, 100)) return json({ error: 'invalid tagIds' }, { status: 400 });
 		stmts.push(d1.prepare('DELETE FROM prayer_tags WHERE prayer_id = ?').bind(params.id));
 		for (const tagId of body.tagIds as string[]) {
 			stmts.push(

@@ -32,10 +32,6 @@ export function idbPut(key: string, value: unknown): Promise<IDBValidKey> {
 	return tx('readwrite', (s) => s.put(value, key));
 }
 
-export function idbDel(key: string): Promise<undefined> {
-	return tx('readwrite', (s) => s.delete(key));
-}
-
 export function idbClear(): Promise<undefined> {
 	return tx('readwrite', (s) => s.clear());
 }

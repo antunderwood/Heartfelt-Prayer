@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import {
+		MIN_PASSWORD_LENGTH,
 		changePassword,
 		getEmail,
 		getKeepUnlocked,
@@ -40,8 +41,8 @@
 		e.preventDefault();
 		pwMsg = '';
 		pwError = false;
-		if (newPw.length < 10) {
-			pwMsg = 'Use at least 10 characters.';
+		if (newPw.length < MIN_PASSWORD_LENGTH) {
+			pwMsg = `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
 			pwError = true;
 			return;
 		}

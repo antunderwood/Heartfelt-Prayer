@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { db, isB64, isUuid } from '$lib/server/auth';
+import { db, isB64, isUuid, isUuidArray } from '$lib/server/auth';
 
 export const POST: RequestHandler = async ({ request, locals, platform }) => {
 	const d1 = db(platform);
@@ -11,9 +11,7 @@ export const POST: RequestHandler = async ({ request, locals, platform }) => {
 		!isB64(body.wrappedDek, 256) ||
 		!isB64(body.ciphertext, 100_000) ||
 		typeof body.position !== 'number' ||
-		!Array.isArray(body.tagIds) ||
-		body.tagIds.length > 100 ||
-		!(body.tagIds as unknown[]).every(isUuid)
+		!isUuidArray(body.tagIds, 100)
 	) {
 		return json({ error: 'invalid fields' }, { status: 400 });
 	}
