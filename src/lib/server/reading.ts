@@ -251,22 +251,47 @@ function dayOfYear(date: string): number {
 	return Math.floor((d.getTime() - start) / 86_400_000) + 1;
 }
 
-export async function getVerseOfDay(d1: D1Database, date: string): Promise<ResolvedReading | null> {
+export interface VerseOfDay extends ResolvedReading {
+	/** The rest of the containing chapter, in reading order, split around the core
+	 *  verse(s) — free to include in full since resolving the core verse already
+	 *  required fetching the whole chapter. The client reveals these progressively. */
+	before: { v: string; t: string }[];
+	after: { v: string; t: string }[];
+}
+
+export async function getVerseOfDay(d1: D1Database, date: string): Promise<VerseOfDay | null> {
 	const doy = dayOfYear(date);
 	const cached = await d1
 		.prepare('SELECT json FROM verse_of_day_cache WHERE day_of_year = ?')
 		.bind(doy)
 		.first<{ json: string }>();
-	if (cached) return JSON.parse(cached.json) as ResolvedReading;
+	if (cached) return JSON.parse(cached.json) as VerseOfDay;
 
 	const citation = VERSE_OF_DAY_REFS[(doy - 1) % VERSE_OF_DAY_REFS.length];
 	try {
 		const parsed = parseCitation(citation);
-		if (!parsed) return null; // shouldn't happen against our own curated list
-		const verses = await resolvePassage(parsed, citation);
-		if (verses.length === 0) return null;
+		// verse-of-day references are curated to always be a single segment in one
+		// chapter, so there is always exactly one chapter to fetch and slice around
+		const seg = parsed?.segments[0];
+		if (!parsed || !seg) return null; // shouldn't happen against our own curated list
 
-		const resolved: ResolvedReading = { type: 'verse_of_day', office: 'daily', citation, verses };
+		const res = await fetchWithTimeout(`https://bible.helloao.org/api/BSB/${parsed.book}/${seg.chapter}.json`);
+		if (!res.ok) throw new Error(`bible api ${res.status} for ${citation}`);
+		const chapterJson = (await res.json()) as ChapterJson;
+
+		const before: { v: string; t: string }[] = [];
+		const core: { v: string; t: string }[] = [];
+		const after: { v: string; t: string }[] = [];
+		for (const item of chapterJson.chapter.content) {
+			if (item.type !== 'verse' || item.number === undefined || !item.content) continue;
+			const entry = { v: String(item.number), t: verseText(item.content) };
+			if (seg.from !== null && item.number < seg.from) before.push(entry);
+			else if (seg.to !== null && item.number > seg.to) after.push(entry);
+			else core.push(entry);
+		}
+		if (core.length === 0) return null;
+
+		const resolved: VerseOfDay = { type: 'verse_of_day', office: 'daily', citation, verses: core, before, after };
 		await d1
 			.prepare('INSERT OR IGNORE INTO verse_of_day_cache (day_of_year, json, created_at) VALUES (?, ?, ?)')
 			.bind(doy, JSON.stringify(resolved), Date.now())

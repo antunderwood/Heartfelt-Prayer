@@ -4,24 +4,38 @@
 	import { prayers, readingPrefs } from '$lib/stores';
 	import { SECTION_ORDER, dailyReadingMode, isSectionEnabled, sectionLabel } from '$lib/prefs';
 
+	interface Verse {
+		v: string;
+		t: string;
+	}
+
 	interface Reading {
 		type: string;
 		office: string;
 		citation: string;
-		verses: { v: string; t: string }[];
+		verses: Verse[];
 	}
 
+	interface VerseOfDay extends Reading {
+		before: Verse[];
+		after: Verse[];
+	}
+
+	const CONTEXT_STEP = 5;
+
 	let readings = $state<Reading[] | null>(null);
-	let verseOfDay = $state<Reading | null>(null);
+	let verseOfDay = $state<VerseOfDay | null>(null);
 	let loading = $state(true);
 	let openType = $state<string | null>(null);
 	let userInteracted = $state(false);
 	let sectionEls: Record<string, HTMLDetailsElement> = {};
+	let beforeCount = $state(CONTEXT_STEP);
+	let afterCount = $state(CONTEXT_STEP);
 
 	onMount(async () => {
 		try {
 			const today = new Date().toISOString().slice(0, 10);
-			const res = await api<{ readings: Reading[] | null; verseOfDay: Reading | null }>(
+			const res = await api<{ readings: Reading[] | null; verseOfDay: VerseOfDay | null }>(
 				'GET',
 				`/api/reading?date=${today}`
 			);
@@ -34,6 +48,15 @@
 			loading = false;
 		}
 	});
+
+	// the fetched before/after context already covers the whole chapter; only reveal
+	// CONTEXT_STEP at a time, closest to the core verse(s) first
+	const visibleBefore = $derived(
+		verseOfDay ? verseOfDay.before.slice(Math.max(0, verseOfDay.before.length - beforeCount)) : []
+	);
+	const visibleAfter = $derived(verseOfDay ? verseOfDay.after.slice(0, afterCount) : []);
+	const beforeRemaining = $derived(verseOfDay ? Math.max(0, verseOfDay.before.length - beforeCount) : 0);
+	const afterRemaining = $derived(verseOfDay ? Math.max(0, verseOfDay.after.length - afterCount) : 0);
 
 	const mode = $derived(dailyReadingMode($readingPrefs));
 	const showVerse = $derived(mode === 'verse' || mode === 'both');
@@ -92,7 +115,32 @@
 		<section class="card verse-of-day">
 			<p class="rubric">Verse of the day</p>
 			<p class="votd-citation">{verseOfDay.citation}</p>
-			<p class="votd-text">{verseOfDay.verses.map((v) => v.t).join(' ')}</p>
+
+			{#if beforeRemaining > 0}
+				<button class="votd-expand" onclick={() => (beforeCount += CONTEXT_STEP)}>
+					↑ Show {Math.min(CONTEXT_STEP, beforeRemaining)} more before
+				</button>
+			{/if}
+			{#if visibleBefore.length > 0}
+				<p class="votd-context">
+					{#each visibleBefore as v (v.v)}{@render verse(v)}{/each}
+				</p>
+			{/if}
+
+			<p class="votd-text">
+				{#each verseOfDay.verses as v (v.v)}{@render verse(v)}{/each}
+			</p>
+
+			{#if visibleAfter.length > 0}
+				<p class="votd-context">
+					{#each visibleAfter as v (v.v)}{@render verse(v)}{/each}
+				</p>
+			{/if}
+			{#if afterRemaining > 0}
+				<button class="votd-expand" onclick={() => (afterCount += CONTEXT_STEP)}>
+					↓ Show {Math.min(CONTEXT_STEP, afterRemaining)} more after
+				</button>
+			{/if}
 		</section>
 	{/if}
 
@@ -150,6 +198,10 @@
 	Looking after your list? <a href="/prayers">Add, edit and organise prayers</a>.
 </p>
 
+{#snippet verse(v: { v: string; t: string })}
+	<span class="votd-verse"><sup>{v.v}</sup>{v.t}</span>
+{/snippet}
+
 <style>
 	h1 {
 		font-size: 1.6rem;
@@ -173,6 +225,38 @@
 		font-style: italic;
 		line-height: 1.6;
 		margin: 0;
+	}
+
+	.votd-context {
+		font-family: var(--display);
+		font-size: 0.95rem;
+		line-height: 1.6;
+		color: var(--ink-soft);
+		margin: 0.4rem 0;
+	}
+
+	.votd-verse sup {
+		color: var(--gold);
+		font-size: 0.65em;
+		margin-right: 0.25em;
+		font-family: var(--ui);
+	}
+
+	.votd-expand {
+		display: block;
+		background: none;
+		border: none;
+		padding: 0.3rem 0;
+		margin: 0;
+		color: var(--gold);
+		font-size: 0.78rem;
+		font-weight: 600;
+		cursor: pointer;
+		text-align: left;
+	}
+
+	.votd-expand:hover {
+		text-decoration: underline;
 	}
 
 	.lectionary details {
