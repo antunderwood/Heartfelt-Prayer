@@ -29,8 +29,8 @@
 	let openType = $state<string | null>(null);
 	let userInteracted = $state(false);
 	let sectionEls: Record<string, HTMLDetailsElement> = {};
-	let beforeCount = $state(CONTEXT_STEP);
-	let afterCount = $state(CONTEXT_STEP);
+	let beforeCount = $state(0);
+	let afterCount = $state(0);
 
 	onMount(async () => {
 		try {
@@ -49,8 +49,9 @@
 		}
 	});
 
-	// the fetched before/after context already covers the whole chapter; only reveal
-	// CONTEXT_STEP at a time, closest to the core verse(s) first
+	// the fetched before/after context already covers the whole chapter, but none of it
+	// shows by default — only the core verse does, until a button reveals CONTEXT_STEP
+	// more at a time, closest to the core verse(s) first
 	const visibleBefore = $derived(
 		verseOfDay ? verseOfDay.before.slice(Math.max(0, verseOfDay.before.length - beforeCount)) : []
 	);
