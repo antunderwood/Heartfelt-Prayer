@@ -69,18 +69,11 @@
 {:else if $authState === 'unlocked'}
 	<div class="frame">
 		<header>
-			<a class="wordmark" href="/">
-				<img src="/icons/icon-192.png" alt="" width="28" height="28" />
-				Heartfelt
-			</a>
-			<div class="header-right">
-				<nav>
-					<a href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>Today</a>
-					<a href="/pray" aria-current={page.url.pathname === '/pray' ? 'page' : undefined}>Pray</a>
-					<a href="/prayers" aria-current={page.url.pathname === '/prayers' ? 'page' : undefined}>Prayers</a>
-					<a href="/answered" aria-current={page.url.pathname === '/answered' ? 'page' : undefined}>Answered</a>
-					<a href="/settings" aria-current={page.url.pathname === '/settings' ? 'page' : undefined}>Settings</a>
-				</nav>
+			<div class="header-top">
+				<a class="wordmark" href="/">
+					<img src="/icons/icon-192.png" alt="" width="28" height="28" />
+					Heartfelt
+				</a>
 				<button
 					class="icon theme-toggle"
 					onclick={cycleTheme}
@@ -106,6 +99,13 @@
 					{/if}
 				</button>
 			</div>
+			<nav>
+				<a href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>Today</a>
+				<a href="/pray" aria-current={page.url.pathname === '/pray' ? 'page' : undefined}>Pray</a>
+				<a href="/prayers" aria-current={page.url.pathname === '/prayers' ? 'page' : undefined}>Prayers</a>
+				<a href="/answered" aria-current={page.url.pathname === '/answered' ? 'page' : undefined}>Answered</a>
+				<a href="/settings" aria-current={page.url.pathname === '/settings' ? 'page' : undefined}>Settings</a>
+			</nav>
 		</header>
 		{#if $offline}
 			<p class="offline-note">Offline: showing your saved prayers, read-only.</p>
@@ -170,21 +170,17 @@
 	}
 
 	header {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 0.5rem 1rem;
-		flex-wrap: wrap;
 		padding: 0.5rem 0 1rem;
 		border-bottom: 1px solid var(--gold-soft);
 		margin-bottom: 1.5rem;
 	}
 
-	.header-right {
+	.header-top {
 		display: flex;
 		align-items: center;
-		flex-wrap: wrap;
-		gap: 0.75rem 1rem;
+		justify-content: space-between;
+		gap: 1rem;
+		margin-bottom: 0.5rem;
 	}
 
 	nav {
