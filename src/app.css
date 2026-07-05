@@ -155,8 +155,9 @@ button {
 }
 
 /* :where() keeps this at the same specificity as the plain "button" rule above (instead
- * of :root[data-theme] adding two selectors' worth), so button.quiet/.danger/.icon still
- * win here exactly as they already do against the @media rule. */
+ * of :root[data-theme] adding two selectors' worth), so button.quiet/.danger/.icon (a class
+ * selector, so it already outranks a bare "button" match) still win here exactly as they
+ * already do against the @media rule. */
 :where(:root[data-theme='dark']) button {
 	background: var(--gold);
 	color: #1b2035;
@@ -184,7 +185,7 @@ button:disabled {
 	cursor: default;
 }
 
-button.icon {
+.icon {
 	background: transparent;
 	color: var(--ink-soft);
 	border: none;

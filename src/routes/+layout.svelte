@@ -74,30 +74,45 @@
 					<img src="/icons/icon-192.png" alt="" width="28" height="28" />
 					Heartfelt
 				</a>
-				<button
-					class="icon theme-toggle"
-					onclick={cycleTheme}
-					aria-label="Theme: {themeDescription}. Click to change."
-					title="Theme: {themeDescription}"
-				>
-					{#if $theme === 'light'}
-						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-							<circle cx="12" cy="12" r="4" />
-							<path
-								d="M12 2v2.5M12 19.5V22M4.22 4.22l1.77 1.77M18 18l1.78 1.78M2 12h2.5M19.5 12H22M4.22 19.78L6 18M18 6l1.78-1.78"
-							/>
+				<div class="header-icons">
+					<a
+						class="icon"
+						href="/help"
+						aria-label="Help"
+						title="Help"
+						aria-current={page.url.pathname === '/help' ? 'page' : undefined}
+					>
+						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+							<circle cx="12" cy="12" r="10" />
+							<path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+							<line x1="12" y1="17" x2="12.01" y2="17" />
 						</svg>
-					{:else if $theme === 'dark'}
-						<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-							<path d="M20.5 14.5a8.5 8.5 0 1 1-9-13 7 7 0 0 0 9 13z" />
-						</svg>
-					{:else}
-						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-							<circle cx="12" cy="12" r="8.5" />
-							<path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none" />
-						</svg>
-					{/if}
-				</button>
+					</a>
+					<button
+						class="icon theme-toggle"
+						onclick={cycleTheme}
+						aria-label="Theme: {themeDescription}. Click to change."
+						title="Theme: {themeDescription}"
+					>
+						{#if $theme === 'light'}
+							<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+								<circle cx="12" cy="12" r="4" />
+								<path
+									d="M12 2v2.5M12 19.5V22M4.22 4.22l1.77 1.77M18 18l1.78 1.78M2 12h2.5M19.5 12H22M4.22 19.78L6 18M18 6l1.78-1.78"
+								/>
+							</svg>
+						{:else if $theme === 'dark'}
+							<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+								<path d="M20.5 14.5a8.5 8.5 0 1 1-9-13 7 7 0 0 0 9 13z" />
+							</svg>
+						{:else}
+							<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+								<circle cx="12" cy="12" r="8.5" />
+								<path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none" />
+							</svg>
+						{/if}
+					</button>
+				</div>
 			</div>
 			<nav>
 				<a href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>Today</a>
@@ -190,9 +205,22 @@
 		font-size: 0.9rem;
 	}
 
-	.theme-toggle {
+	.header-icons {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+	}
+
+	.header-icons .icon {
+		display: inline-flex;
+		align-items: center;
 		flex-shrink: 0;
 		padding: 0.25rem;
+		text-decoration: none;
+	}
+
+	.header-icons a.icon[aria-current='page'] {
+		color: var(--gold);
 	}
 
 	nav a {
