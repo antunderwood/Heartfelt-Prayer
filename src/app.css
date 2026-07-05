@@ -29,6 +29,31 @@
 	}
 }
 
+/* Manual override (Settings > Appearance), set via src/lib/theme.ts as a data-theme
+ * attribute on <html>. An attribute selector on :root is more specific than the bare
+ * :root above, so these win over the system preference in either direction. */
+:root[data-theme='dark'] {
+	--ink: #e5e3f0;
+	--ink-soft: #a5a3bd;
+	--linen: #1b2035;
+	--linen-deep: #232946;
+	--paper: #262c4a;
+	--gold: #d4a049;
+	--gold-soft: #d4a04955;
+	--shadow: 0 1px 3px #00000033, 0 4px 16px #00000026;
+}
+
+:root[data-theme='light'] {
+	--ink: #232946;
+	--ink-soft: #4a5072;
+	--linen: #f6f4ee;
+	--linen-deep: #edeae0;
+	--gold: #c08a2e;
+	--gold-soft: #c08a2e55;
+	--paper: #fbfaf7;
+	--shadow: 0 1px 3px #23294614, 0 4px 16px #2329460d;
+}
+
 * {
 	box-sizing: border-box;
 }
@@ -127,6 +152,19 @@ button {
 		background: var(--gold);
 		color: #1b2035;
 	}
+}
+
+/* :where() keeps this at the same specificity as the plain "button" rule above (instead
+ * of :root[data-theme] adding two selectors' worth), so button.quiet/.danger/.icon still
+ * win here exactly as they already do against the @media rule. */
+:where(:root[data-theme='dark']) button {
+	background: var(--gold);
+	color: #1b2035;
+}
+
+:where(:root[data-theme='light']) button {
+	background: var(--ink);
+	color: var(--linen);
 }
 
 button.quiet {

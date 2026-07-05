@@ -348,6 +348,18 @@
 		}
 	}
 
+	/* :where() keeps this at .btn's own specificity so .quiet-link still wins here,
+	 * exactly as it already does against the @media rule above. */
+	:global(:where(:root[data-theme='dark'])) .btn {
+		background: var(--gold);
+		color: #1b2035;
+	}
+
+	:global(:where(:root[data-theme='light'])) .btn {
+		background: var(--ink);
+		color: var(--linen);
+	}
+
 	.quiet-link {
 		background: transparent;
 		color: var(--ink-soft);

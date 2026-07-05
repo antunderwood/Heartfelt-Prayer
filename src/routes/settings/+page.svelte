@@ -14,6 +14,7 @@
 		setReadingSectionEnabled
 	} from '$lib/stores';
 	import { READING_SECTIONS, dailyReadingMode, isSectionEnabled, type DailyReadingMode } from '$lib/prefs';
+	import { getTheme, setTheme, type Theme } from '$lib/theme';
 
 	const DAILY_READING_OPTIONS: { mode: DailyReadingMode; label: string }[] = [
 		{ mode: 'verse', label: 'Verse of the day only' },
@@ -21,8 +22,15 @@
 		{ mode: 'both', label: 'Both' }
 	];
 
+	const THEME_OPTIONS: { theme: Theme; label: string }[] = [
+		{ theme: 'system', label: 'Match this device' },
+		{ theme: 'light', label: 'Light' },
+		{ theme: 'dark', label: 'Dark' }
+	];
+
 	let email = $state<string | null>(null);
 	let keepUnlocked = $state(true);
+	let theme = $state<Theme>('system');
 	let oldPw = $state('');
 	let newPw = $state('');
 	let confirmPw = $state('');
@@ -33,7 +41,13 @@
 	onMount(async () => {
 		email = await getEmail();
 		keepUnlocked = await getKeepUnlocked();
+		theme = getTheme();
 	});
+
+	function chooseTheme(next: Theme) {
+		theme = next;
+		setTheme(next);
+	}
 
 	function toggleSection(type: string) {
 		setReadingSectionEnabled(type, !isSectionEnabled($readingPrefs, type));
@@ -92,6 +106,22 @@
 		On: your prayers open without a password on this device. Off: the key is held in memory only
 		and you re-enter your password whenever the app reloads.
 	</p>
+</div>
+
+<div class="card block">
+	<h3>Appearance</h3>
+	{#each THEME_OPTIONS as o (o.theme)}
+		<label class="check">
+			<input
+				type="radio"
+				name="theme"
+				checked={theme === o.theme}
+				onchange={() => chooseTheme(o.theme)}
+			/>
+			{o.label}
+		</label>
+	{/each}
+	<p class="muted small">Also just this device, like the unlock setting above.</p>
 </div>
 
 <div class="card block">
