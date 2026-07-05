@@ -14,7 +14,7 @@
 		setReadingSectionEnabled
 	} from '$lib/stores';
 	import { READING_SECTIONS, dailyReadingMode, isSectionEnabled, type DailyReadingMode } from '$lib/prefs';
-	import { getTheme, setTheme, type Theme } from '$lib/theme';
+	import { theme, setTheme, type Theme } from '$lib/theme';
 
 	const DAILY_READING_OPTIONS: { mode: DailyReadingMode; label: string }[] = [
 		{ mode: 'verse', label: 'Verse of the day only' },
@@ -30,7 +30,6 @@
 
 	let email = $state<string | null>(null);
 	let keepUnlocked = $state(true);
-	let theme = $state<Theme>('system');
 	let oldPw = $state('');
 	let newPw = $state('');
 	let confirmPw = $state('');
@@ -41,13 +40,7 @@
 	onMount(async () => {
 		email = await getEmail();
 		keepUnlocked = await getKeepUnlocked();
-		theme = getTheme();
 	});
-
-	function chooseTheme(next: Theme) {
-		theme = next;
-		setTheme(next);
-	}
 
 	function toggleSection(type: string) {
 		setReadingSectionEnabled(type, !isSectionEnabled($readingPrefs, type));
@@ -115,13 +108,16 @@
 			<input
 				type="radio"
 				name="theme"
-				checked={theme === o.theme}
-				onchange={() => chooseTheme(o.theme)}
+				checked={$theme === o.theme}
+				onchange={() => setTheme(o.theme)}
 			/>
 			{o.label}
 		</label>
 	{/each}
-	<p class="muted small">Also just this device, like the unlock setting above.</p>
+	<p class="muted small">
+		Also just this device, like the unlock setting above. The same icon in the header switches
+		between these too.
+	</p>
 </div>
 
 <div class="card block">

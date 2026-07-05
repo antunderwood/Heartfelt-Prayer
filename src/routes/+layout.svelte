@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { authState, initAuth, lock, offline, unlock } from '$lib/stores';
+	import { theme, setTheme, type Theme } from '$lib/theme';
 
 	let { children } = $props();
 	let password = $state('');
@@ -13,6 +14,15 @@
 	onMount(initAuth);
 
 	const isPublic = $derived(['/login', '/signup', '/recover'].includes(page.url.pathname));
+
+	const THEME_CYCLE: Theme[] = ['light', 'dark', 'system'];
+	const themeDescription = $derived(
+		$theme === 'system' ? 'matching this device' : $theme === 'light' ? 'light' : 'dark'
+	);
+
+	function cycleTheme() {
+		setTheme(THEME_CYCLE[(THEME_CYCLE.indexOf($theme) + 1) % THEME_CYCLE.length]);
+	}
 
 	$effect(() => {
 		if ($authState === 'anon' && !isPublic) goto('/login');
@@ -63,13 +73,39 @@
 				<img src="/icons/icon-192.png" alt="" width="28" height="28" />
 				Heartfelt
 			</a>
-			<nav>
-				<a href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>Today</a>
-				<a href="/pray" aria-current={page.url.pathname === '/pray' ? 'page' : undefined}>Pray</a>
-				<a href="/prayers" aria-current={page.url.pathname === '/prayers' ? 'page' : undefined}>Prayers</a>
-				<a href="/answered" aria-current={page.url.pathname === '/answered' ? 'page' : undefined}>Answered</a>
-				<a href="/settings" aria-current={page.url.pathname === '/settings' ? 'page' : undefined}>Settings</a>
-			</nav>
+			<div class="header-right">
+				<nav>
+					<a href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>Today</a>
+					<a href="/pray" aria-current={page.url.pathname === '/pray' ? 'page' : undefined}>Pray</a>
+					<a href="/prayers" aria-current={page.url.pathname === '/prayers' ? 'page' : undefined}>Prayers</a>
+					<a href="/answered" aria-current={page.url.pathname === '/answered' ? 'page' : undefined}>Answered</a>
+					<a href="/settings" aria-current={page.url.pathname === '/settings' ? 'page' : undefined}>Settings</a>
+				</nav>
+				<button
+					class="icon theme-toggle"
+					onclick={cycleTheme}
+					aria-label="Theme: {themeDescription}. Click to change."
+					title="Theme: {themeDescription}"
+				>
+					{#if $theme === 'light'}
+						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+							<circle cx="12" cy="12" r="4" />
+							<path
+								d="M12 2v2.5M12 19.5V22M4.22 4.22l1.77 1.77M18 18l1.78 1.78M2 12h2.5M19.5 12H22M4.22 19.78L6 18M18 6l1.78-1.78"
+							/>
+						</svg>
+					{:else if $theme === 'dark'}
+						<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+							<path d="M20.5 14.5a8.5 8.5 0 1 1-9-13 7 7 0 0 0 9 13z" />
+						</svg>
+					{:else}
+						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+							<circle cx="12" cy="12" r="8.5" />
+							<path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none" />
+						</svg>
+					{/if}
+				</button>
+			</div>
 		</header>
 		{#if $offline}
 			<p class="offline-note">Offline: showing your saved prayers, read-only.</p>
@@ -144,11 +180,23 @@
 		margin-bottom: 1.5rem;
 	}
 
+	.header-right {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.75rem 1rem;
+	}
+
 	nav {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.35rem 1rem;
 		font-size: 0.9rem;
+	}
+
+	.theme-toggle {
+		flex-shrink: 0;
+		padding: 0.25rem;
 	}
 
 	nav a {
