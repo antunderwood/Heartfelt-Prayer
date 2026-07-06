@@ -190,6 +190,7 @@
 		<p class="muted">{activePrayers.length} {activePrayers.length === 1 ? 'prayer' : 'prayers'} waiting.</p>
 		<div class="btns">
 			<a class="btn" href="/pray?all=1">Pray now</a>
+			<a class="btn quiet-link" href="/pray?all=1&shuffle=1">🎲 Pray now, shuffled</a>
 			<a class="btn quiet-link" href="/pray">Choose prayers, a set, or a tag</a>
 		</div>
 	{/if}

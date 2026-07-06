@@ -132,7 +132,7 @@
 			<p class="muted">{activeCount} {activeCount === 1 ? 'prayer' : 'prayers'}</p>
 			<div class="btns">
 				<button onclick={() => goto('/pray?all=1')}>In order</button>
-				<button class="quiet" onclick={() => goto('/pray?all=1&shuffle=1')}>Shuffled</button>
+				<button class="quiet" onclick={() => goto('/pray?all=1&shuffle=1')}>🎲 Shuffled</button>
 			</div>
 		</div>
 	</section>
@@ -147,7 +147,7 @@
 						<p class="muted">{s.prayerIds.length} {s.prayerIds.length === 1 ? 'prayer' : 'prayers'}</p>
 						<div class="btns">
 							<button onclick={() => goto(`/pray?set=${s.id}`)}>In order</button>
-							<button class="quiet" onclick={() => goto(`/pray?set=${s.id}&shuffle=1`)}>Shuffled</button>
+							<button class="quiet" onclick={() => goto(`/pray?set=${s.id}&shuffle=1`)}>🎲 Shuffled</button>
 						</div>
 					</div>
 				{/each}
@@ -165,7 +165,7 @@
 						<p class="muted">{count} {count === 1 ? 'prayer' : 'prayers'}</p>
 						<div class="btns">
 							<button onclick={() => goto(`/pray?tag=${tag.id}`)}>In order</button>
-							<button class="quiet" onclick={() => goto(`/pray?tag=${tag.id}&shuffle=1`)}>Shuffled</button>
+							<button class="quiet" onclick={() => goto(`/pray?tag=${tag.id}&shuffle=1`)}>🎲 Shuffled</button>
 						</div>
 					</div>
 				{/each}
