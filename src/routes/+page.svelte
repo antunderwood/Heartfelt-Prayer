@@ -190,7 +190,7 @@
 		<p class="muted">{activePrayers.length} {activePrayers.length === 1 ? 'prayer' : 'prayers'} waiting.</p>
 		<div class="btns">
 			<a class="btn" href="/pray?all=1">Pray now</a>
-			<a class="btn quiet-link" href="/pray?all=1&shuffle=1">🎲 Pray now, shuffled</a>
+			<a class="btn gold-link" href="/pray?all=1&shuffle=1">🎲 Pray now, shuffled</a>
 			<a class="btn quiet-link" href="/pray">Choose prayers, a set, or a tag</a>
 		</div>
 	{/if}
@@ -365,6 +365,12 @@
 		background: transparent;
 		color: var(--ink-soft);
 		border: 1px solid var(--linen-deep);
+	}
+
+	.gold-link {
+		background: color-mix(in srgb, var(--gold) 18%, transparent);
+		color: var(--ink);
+		border: 1px solid var(--gold-soft);
 	}
 
 	.manage-link {
