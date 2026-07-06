@@ -190,7 +190,7 @@
 		<p class="muted">{activePrayers.length} {activePrayers.length === 1 ? 'prayer' : 'prayers'} waiting.</p>
 		<div class="btns">
 			<a class="btn" href="/pray?all=1">Pray now</a>
-			<a class="btn gold-link" href="/pray?all=1&shuffle=1">🎲 Pray now, shuffled</a>
+			<a class="btn gold" href="/pray?all=1&shuffle=1">🎲 Pray now, shuffled</a>
 			<a class="btn quiet" href="/pray">Choose prayers, a set, or a tag</a>
 		</div>
 	{/if}
@@ -349,7 +349,7 @@
 		}
 	}
 
-	/* :where() keeps this at .btn's own specificity so .quiet/.gold-link still win here,
+	/* :where() keeps this at .btn's own specificity so .quiet/.gold still win here,
 	 * exactly as they already do against the @media rule above. */
 	:global(:where(:root[data-theme='dark'])) .btn {
 		background: var(--gold);
@@ -361,15 +361,15 @@
 		color: var(--linen);
 	}
 
-	/* Svelte scopes .btn to this file, so it outranks the shared, unscoped .quiet from
-	 * app.css; restating it here at .btn's own (higher) specificity is how it wins. */
+	/* Svelte scopes .btn to this file, so it outranks the shared, unscoped .quiet/.gold
+	 * from app.css; restating each here at .btn's own (higher) specificity is how they win. */
 	.btn:global(.quiet) {
 		background: transparent;
 		color: var(--ink-soft);
 		border: 1px solid var(--linen-deep);
 	}
 
-	.gold-link {
+	.btn:global(.gold) {
 		background: color-mix(in srgb, var(--gold) 18%, transparent);
 		color: var(--ink);
 		border: 1px solid var(--gold-soft);
