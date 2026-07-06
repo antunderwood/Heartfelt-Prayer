@@ -216,7 +216,6 @@
 		align-items: center;
 		flex-shrink: 0;
 		padding: 0.25rem;
-		text-decoration: none;
 	}
 
 	.header-icons a.icon[aria-current='page'] {

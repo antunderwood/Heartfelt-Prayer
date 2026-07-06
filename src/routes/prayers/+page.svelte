@@ -441,7 +441,7 @@
 				{/if}
 				<div class="prayer-actions">
 					<button class="icon" onclick={() => startEdit(p)} disabled={$offline}>Edit</button>
-					<a class="icon-link" href="/answered?mark={p.id}">Mark answered</a>
+					<a class="icon" href="/answered?mark={p.id}">Mark answered</a>
 					{#if activeSet}
 						<button class="icon" onclick={() => removeFromSet(p)} disabled={$offline}>Remove from set</button>
 					{/if}
@@ -716,19 +716,8 @@
 		padding-top: 0.5rem;
 	}
 
-	.prayer-actions .icon,
-	.icon-link {
+	.prayer-actions .icon {
 		font-size: 0.8rem;
-	}
-
-	.icon-link {
-		color: var(--ink-soft);
-		text-decoration: none;
-		padding: 0.25rem 0.45rem;
-	}
-
-	.icon-link:hover {
-		text-decoration: underline;
 	}
 
 	.editor {

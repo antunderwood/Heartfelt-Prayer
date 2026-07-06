@@ -276,14 +276,26 @@
 	}
 
 	.pray-card {
-		background: #232946;
-		color: #f6f4ee;
+		/* Deliberately theme-invariant: always this twilight ground regardless of the
+		 * app's light/dark setting, so named here rather than reusing --ink/--linen/--gold
+		 * (which do change with theme). Named once, referenced by every rule below instead
+		 * of each restating its own hex literal. */
+		--twilight-ink: #232946;
+		--twilight-linen: #f6f4ee;
+		--twilight-gold: #d4a049;
+		--twilight-linen-soft: #f6f4eecc;
+		--twilight-linen-border: #f6f4ee44;
+		--twilight-gold-border: #d4a04966;
+		--twilight-shadow: #23294640;
+
+		background: var(--twilight-ink);
+		color: var(--twilight-linen);
 		border-radius: 10px;
 		padding: 2.25rem 1.75rem;
 		min-height: 22rem;
 		display: flex;
 		flex-direction: column;
-		box-shadow: 0 8px 32px #23294640;
+		box-shadow: 0 8px 32px var(--twilight-shadow);
 	}
 
 	.rubric-light {
@@ -291,7 +303,7 @@
 		font-weight: 600;
 		letter-spacing: 0.14em;
 		text-transform: uppercase;
-		color: #d4a049;
+		color: var(--twilight-gold);
 		margin: 0 0 1rem;
 	}
 
@@ -324,13 +336,13 @@
 		letter-spacing: 0.05em;
 		padding: 0.1rem 0.6rem;
 		border-radius: 999px;
-		border: 1px solid #f6f4ee44;
-		color: #f6f4eecc;
+		border: 1px solid var(--twilight-linen-border);
+		color: var(--twilight-linen-soft);
 	}
 
 	.gold-rule {
 		border: 0;
-		border-top: 1px solid #d4a04966;
+		border-top: 1px solid var(--twilight-gold-border);
 		margin: 1.5rem 0 1rem;
 		width: 100%;
 	}
@@ -352,29 +364,29 @@
 	}
 
 	.on-dark {
-		background: #f6f4ee;
-		color: #232946;
+		background: var(--twilight-linen);
+		color: var(--twilight-ink);
 	}
 
 	.quiet-dark {
 		background: transparent;
-		color: #f6f4eecc;
-		border: 1px solid #f6f4ee44;
+		color: var(--twilight-linen-soft);
+		border: 1px solid var(--twilight-linen-border);
 	}
 
 	.answered-btn {
-		background: #d4a049;
-		color: #232946;
+		background: var(--twilight-gold);
+		color: var(--twilight-ink);
 	}
 
 	.on-dark-label {
-		color: #f6f4eecc;
+		color: var(--twilight-linen-soft);
 	}
 
 	.answer-form textarea,
 	.answer-form input {
-		background: #f6f4ee;
-		color: #232946;
+		background: var(--twilight-linen);
+		color: var(--twilight-ink);
 	}
 
 	.answer-form .btns {

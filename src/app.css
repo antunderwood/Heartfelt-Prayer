@@ -150,17 +150,17 @@ button {
 @media (prefers-color-scheme: dark) {
 	button {
 		background: var(--gold);
-		color: #1b2035;
+		color: var(--linen);
 	}
 }
 
 /* :where() keeps this at the same specificity as the plain "button" rule above (instead
- * of :root[data-theme] adding two selectors' worth), so button.quiet/.danger/.icon (a class
- * selector, so it already outranks a bare "button" match) still win here exactly as they
- * already do against the @media rule. */
+ * of :root[data-theme] adding two selectors' worth), so .quiet/.icon (plain class selectors,
+ * so they already outrank a bare "button" match) and button.danger still win here exactly
+ * as they already do against the @media rule. */
 :where(:root[data-theme='dark']) button {
 	background: var(--gold);
-	color: #1b2035;
+	color: var(--linen);
 }
 
 :where(:root[data-theme='light']) button {
@@ -168,7 +168,7 @@ button {
 	color: var(--linen);
 }
 
-button.quiet {
+.quiet {
 	background: transparent;
 	color: var(--ink-soft);
 	border-color: var(--linen-deep);
@@ -192,6 +192,7 @@ button:disabled {
 	padding: 0.25rem 0.45rem;
 	font-size: 0.95rem;
 	line-height: 1;
+	text-decoration: none;
 }
 
 /* Cards */
