@@ -2,8 +2,9 @@
 
 A private, end-to-end encrypted prayer app on Cloudflare Workers. A digital book of hours:
 prayer requests with coloured tags and named sets, a card-style "pray now" mode (in order or
-shuffled), an answered-prayer record, archiving, a daily lectionary reading in the Berean
-Standard Bible, and offline read access as an installable PWA.
+shuffled), an answered-prayer record, archiving, a verse of the day and daily lectionary
+reading in the Berean Standard Bible, manual light/dark theming, an in-app help guide, and
+offline read access as an installable PWA.
 
 ## Security model
 
@@ -79,10 +80,22 @@ Actions):
 
 ## Daily reading
 
-`GET /api/reading?date=YYYY-MM-DD` fetches the day's citations from
-[lectio-api.org](https://lectio-api.org) (Revised Common Lectionary; weekdays fall back to
-the composite `episcopal` tradition, since RCL proper covers Sundays and festivals), resolves
-each citation to Berean Standard Bible text from
-[bible.helloao.org](https://bible.helloao.org) (public domain, no key, no rate limit), and
-caches the result in D1, one row per date. Any upstream failure returns `null` and the app
-simply shows no reading; it never breaks the prayer list.
+`GET /api/reading?date=YYYY-MM-DD` returns both the lectionary reading and the verse of the
+day for that date, fetched in parallel; either can come back `null` on an upstream failure
+without breaking the other or the prayer list.
+
+- **Lectionary.** Fetches the day's citations from [lectio-api.org](https://lectio-api.org)
+  (Revised Common Lectionary; weekdays fall back to the composite `episcopal` tradition,
+  since RCL proper covers Sundays and festivals) and resolves each citation to Berean
+  Standard Bible text from [bible.helloao.org](https://bible.helloao.org) (public domain, no
+  key, no rate limit). Cached in D1, one row per date.
+- **Verse of the day.** Indexes into a curated list of well-known references (in
+  `src/lib/server/reading.ts`) by day of year, so it repeats on a roughly-yearly cycle rather
+  than needing fresh content forever. Resolving a verse means fetching its whole chapter
+  (the Bible API has no single-verse endpoint), so the rest of that chapter is cached
+  alongside it; the Today page reveals five more verses before or after at a time, on
+  request. Cached in D1, one row per day of year (not per date, so the cache never grows).
+
+The Daily reading section in Settings chooses whether Today shows the verse of the day, the
+fuller lectionary reading, or both, and which sections of the fuller reading (Old Testament,
+Psalm, New Testament, Gospel) appear.
