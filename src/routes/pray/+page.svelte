@@ -518,6 +518,16 @@
 		accent-color: var(--gold);
 	}
 
+	/* On phones, give the slider its own line: a wider track is easier to grab
+	 * and the select gets the full first row alongside the play button. */
+	@media (max-width: 480px) {
+		.music input[type='range'] {
+			flex-basis: 100%;
+			width: auto;
+			max-width: 14rem;
+		}
+	}
+
 	.credit {
 		font-size: 0.72rem;
 		color: var(--ink-soft);
