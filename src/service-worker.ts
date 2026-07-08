@@ -4,7 +4,9 @@ import { build, files, version } from '$service-worker';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 const CACHE = `heartfelt-${version}`;
-const ASSETS = [...build, ...files];
+// Music is streamed on demand, not precached: several MB per track, and the
+// <audio> element only fetches what it plays.
+const ASSETS = [...build, ...files.filter((f) => !f.startsWith('/music/'))];
 const SHELL = '/';
 
 sw.addEventListener('install', (event) => {

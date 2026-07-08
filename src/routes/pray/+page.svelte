@@ -1,8 +1,56 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { offline, prayers, sets, tags, updatePrayer, type Prayer } from '$lib/stores';
+
+	/* Quiet instrumental hymns bundled in static/music/, all openly licensed.
+	 * CC BY requires attribution, hence the credit line in the player. */
+	const TRACKS = [
+		{ file: 'hymn.m4a', name: 'Hymn', credit: 'Scott Buckley, CC BY 4.0' },
+		{ file: 'amazing-grace.m4a', name: 'Amazing Grace', credit: 'US Air Force Band, public domain' },
+		{ file: 'jesu-joy.m4a', name: 'Jesu, Joy of Man’s Desiring', credit: 'Kevin MacLeod, CC BY 3.0' },
+		{
+			file: 'leaning-everlasting-arms.m4a',
+			name: 'Leaning on the Everlasting Arms',
+			credit: 'Carol Laurence, CC BY 3.0'
+		}
+	];
+
+	// per device, like the theme override: safe because ssr is off app-wide
+	const storedTrack = localStorage.getItem('musicTrack');
+	const musicAuto = localStorage.getItem('musicAuto') === '1'; // Settings > Music
+	let trackFile = $state(TRACKS.some((t) => t.file === storedTrack) ? storedTrack! : TRACKS[0].file);
+	let volume = $state(Number(localStorage.getItem('musicVolume') ?? 0.5));
+	let playing = $state(false);
+	let audio = $state<HTMLAudioElement>();
+	const credit = $derived(TRACKS.find((t) => t.file === trackFile)?.credit ?? '');
+
+	$effect(() => localStorage.setItem('musicTrack', trackFile));
+	$effect(() => localStorage.setItem('musicVolume', String(volume)));
+
+	async function trackChanged() {
+		if (!playing) return;
+		await tick(); // let the new src reach the DOM before resuming
+		audio?.play();
+	}
+
+	/* Session entry points. Starting playback here, inside the click gesture, is what
+	 * keeps autoplay policies (especially Safari's) happy. */
+	function startSession(url: string) {
+		if (musicAuto && audio?.paused) audio.play().catch(() => {});
+		goto(url);
+	}
+
+	// Arriving mid-gesture-less (e.g. Today's "Pray now" shortcuts): best effort,
+	// a blocked attempt just leaves the player paused for a manual tap.
+	let autoTried = false;
+	$effect(() => {
+		if (!inSession || autoTried) return;
+		autoTried = true;
+		if (musicAuto && audio?.paused) audio.play().catch(() => {});
+	});
 
 	let order = $state<string[]>([]);
 	let idx = $state(0);
@@ -131,8 +179,8 @@
 			<h3>All prayers</h3>
 			<p class="muted">{activeCount} {activeCount === 1 ? 'prayer' : 'prayers'}</p>
 			<div class="btns">
-				<button onclick={() => goto('/pray?all=1')}>In order</button>
-				<button class="gold" onclick={() => goto('/pray?all=1&shuffle=1')}>🎲 Shuffled</button>
+				<button onclick={() => startSession('/pray?all=1')}>In order</button>
+				<button class="gold" onclick={() => startSession('/pray?all=1&shuffle=1')}>🎲 Shuffled</button>
 			</div>
 		</div>
 	</section>
@@ -146,8 +194,8 @@
 						<h3>{s.name}</h3>
 						<p class="muted">{s.prayerIds.length} {s.prayerIds.length === 1 ? 'prayer' : 'prayers'}</p>
 						<div class="btns">
-							<button onclick={() => goto(`/pray?set=${s.id}`)}>In order</button>
-							<button class="gold" onclick={() => goto(`/pray?set=${s.id}&shuffle=1`)}>🎲 Shuffled</button>
+							<button onclick={() => startSession(`/pray?set=${s.id}`)}>In order</button>
+							<button class="gold" onclick={() => startSession(`/pray?set=${s.id}&shuffle=1`)}>🎲 Shuffled</button>
 						</div>
 					</div>
 				{/each}
@@ -164,8 +212,8 @@
 						<h3><span class="chip" style="--tag: {tag.color}">{tag.name}</span></h3>
 						<p class="muted">{count} {count === 1 ? 'prayer' : 'prayers'}</p>
 						<div class="btns">
-							<button onclick={() => goto(`/pray?tag=${tag.id}`)}>In order</button>
-							<button class="gold" onclick={() => goto(`/pray?tag=${tag.id}&shuffle=1`)}>🎲 Shuffled</button>
+							<button onclick={() => startSession(`/pray?tag=${tag.id}`)}>In order</button>
+							<button class="gold" onclick={() => startSession(`/pray?tag=${tag.id}&shuffle=1`)}>🎲 Shuffled</button>
 						</div>
 					</div>
 				{/each}
@@ -232,6 +280,34 @@
 {:else}
 	<p class="muted">Gathering your prayers…</p>
 {/if}
+
+<section class="music" aria-label="Prayer music">
+	<div class="music-row">
+		<button
+			class="quiet play"
+			onclick={() => (playing ? audio?.pause() : audio?.play())}
+			aria-label={playing ? 'Pause music' : 'Play music'}
+		>
+			{playing ? '⏸' : '▶'}
+		</button>
+		<select bind:value={trackFile} onchange={trackChanged} aria-label="Choose music">
+			{#each TRACKS as t (t.file)}
+				<option value={t.file}>{t.name}</option>
+			{/each}
+		</select>
+		<input type="range" min="0" max="1" step="0.05" bind:value={volume} aria-label="Music volume" />
+	</div>
+	<p class="credit">{credit}</p>
+</section>
+<audio
+	bind:this={audio}
+	src="/music/{trackFile}"
+	loop
+	preload="none"
+	bind:volume
+	onplay={() => (playing = true)}
+	onpause={() => (playing = false)}
+></audio>
 
 <style>
 	h1 {
@@ -406,5 +482,38 @@
 	.amen .btns {
 		justify-content: center;
 		margin-top: 1.5rem;
+	}
+
+	.music {
+		margin-top: 1.75rem;
+		text-align: center;
+	}
+
+	.music-row {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+	}
+
+	.music select {
+		width: auto;
+		flex: 0 1 16rem;
+	}
+
+	.music .play {
+		padding: 0.5rem 0.7rem;
+		line-height: 1;
+	}
+
+	.music input[type='range'] {
+		width: 6.5rem;
+		accent-color: var(--gold);
+	}
+
+	.credit {
+		font-size: 0.72rem;
+		color: var(--ink-soft);
+		margin: 0.4rem 0 0;
 	}
 </style>

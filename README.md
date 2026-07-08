@@ -2,9 +2,10 @@
 
 A private, end-to-end encrypted prayer app on Cloudflare Workers. A digital book of hours:
 prayer requests with coloured tags and named sets, a card-style "pray now" mode (in order or
-shuffled), an answered-prayer record, archiving, a verse of the day and daily lectionary
-reading in the Berean Standard Bible, manual light/dark theming, an in-app help guide, and
-offline read access as an installable PWA.
+shuffled), optional quiet instrumental music while praying, an answered-prayer record,
+archiving, a verse of the day and daily lectionary reading in the Berean Standard Bible,
+manual light/dark theming, an in-app help guide, and offline read access as an installable
+PWA.
 
 ## Security model
 
@@ -99,3 +100,19 @@ without breaking the other or the prayer list.
 The Daily reading section in Settings chooses whether Today shows the verse of the day, the
 fuller lectionary reading, or both, and which sections of the fuller reading (Old Testament,
 Psalm, New Testament, Gospel) appear.
+
+## Music
+
+The Pray page has a small player (track picker, play/pause, volume; choice and volume are
+remembered per device) with quiet instrumental hymns that loop while you pray. A per-device
+setting (Settings, Music, off by default) starts the music automatically when a prayer
+session begins; the player can still start or stop it during any session. The files
+live in `static/music/` (AAC, ~1-2 MB each), are streamed on demand rather than precached
+by the service worker, and are all openly licensed:
+
+- *Hymn*, Scott Buckley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
+- *Amazing Grace*, The Strolling Strings, US Air Force Band (public domain)
+- *Jesu, Joy of Man's Desiring*, Kevin MacLeod, incompetech.com
+  ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/))
+- *Leaning on the Everlasting Arms*, Carol Laurence
+  ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/))

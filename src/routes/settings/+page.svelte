@@ -30,6 +30,8 @@
 
 	let email = $state<string | null>(null);
 	let keepUnlocked = $state(true);
+	// per device, like the theme override (ssr is off, so localStorage is safe here)
+	let musicAuto = $state(localStorage.getItem('musicAuto') === '1');
 	let oldPw = $state('');
 	let newPw = $state('');
 	let confirmPw = $state('');
@@ -49,6 +51,11 @@
 	async function toggleKeep() {
 		keepUnlocked = !keepUnlocked;
 		await setKeepUnlocked(keepUnlocked);
+	}
+
+	function toggleMusicAuto() {
+		musicAuto = !musicAuto;
+		localStorage.setItem('musicAuto', musicAuto ? '1' : '0');
 	}
 
 	async function submitPassword(e: SubmitEvent) {
@@ -117,6 +124,18 @@
 	<p class="muted small">
 		Also just this device, like the unlock setting above. The same icon in the header switches
 		between these too.
+	</p>
+</div>
+
+<div class="card block">
+	<h3>Music</h3>
+	<label class="check">
+		<input type="checkbox" checked={musicAuto} onchange={toggleMusicAuto} />
+		Start music automatically when praying
+	</label>
+	<p class="muted small">
+		Also just this device. Either way, the player on the Pray page can start or stop the music
+		during any session.
 	</p>
 </div>
 
