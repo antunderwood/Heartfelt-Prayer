@@ -283,12 +283,20 @@
 
 <section class="music" aria-label="Prayer music">
 	<div class="music-row">
+		<!-- inline SVG rather than ▶/⏸ text: Android renders those as coloured
+		     emoji, ignoring CSS colour entirely -->
 		<button
 			class="quiet play"
 			onclick={() => (playing ? audio?.pause() : audio?.play())}
 			aria-label={playing ? 'Pause music' : 'Play music'}
 		>
-			{playing ? '⏸' : '▶'}
+			<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+				{#if playing}
+					<path d="M3 2h4v12H3zM9 2h4v12H9z" fill="currentColor" />
+				{:else}
+					<path d="M4 2l9 6-9 6z" fill="currentColor" />
+				{/if}
+			</svg>
 		</button>
 		<select bind:value={trackFile} onchange={trackChanged} aria-label="Choose music">
 			{#each TRACKS as t (t.file)}
@@ -510,7 +518,7 @@
 
 	.music .play {
 		padding: 0.5rem 0.7rem;
-		line-height: 1;
+		line-height: 0; /* svg-only content: stop line box inflating the button */
 	}
 
 	.music input[type='range'] {

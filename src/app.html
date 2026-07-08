@@ -9,6 +9,21 @@
 				if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
 			} catch (e) {}
 		</script>
+		<style>
+			/* Ground colour before the stylesheet arrives, so a slow load or a
+			 * service-worker cache swap never flashes white. Mirrors --linen. */
+			html {
+				background: #f6f4ee;
+			}
+			html[data-theme='dark'] {
+				background: #1b2035;
+			}
+			@media (prefers-color-scheme: dark) {
+				html:not([data-theme='light']) {
+					background: #1b2035;
+				}
+			}
+		</style>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />

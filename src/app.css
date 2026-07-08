@@ -138,8 +138,9 @@ textarea {
 
 button {
 	font: inherit;
+	font-size: 0.9rem;
 	font-weight: 550;
-	padding: 0.5rem 1rem;
+	padding: 0.45rem 0.9rem;
 	border-radius: var(--radius);
 	border: 1px solid transparent;
 	background: var(--ink);
