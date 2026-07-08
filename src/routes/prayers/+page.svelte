@@ -294,6 +294,10 @@
 	{/if}
 </section>
 
+{#if editingId === 'new'}
+	{@render editor()}
+{/if}
+
 <section>
 	<p class="rubric">Prayer sets</p>
 	<div class="chips">
@@ -390,10 +394,6 @@
 		</button>
 	</div>
 </section>
-
-{#if editingId === 'new'}
-	{@render editor()}
-{/if}
 
 {#if visible.length === 0 && editingId !== 'new'}
 	<div class="card empty">
