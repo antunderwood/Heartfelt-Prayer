@@ -494,11 +494,18 @@
 		align-items: center;
 		justify-content: center;
 		gap: 0.5rem;
+		flex-wrap: wrap;
+		max-width: 26rem;
+		margin: 0 auto;
 	}
 
 	.music select {
 		width: auto;
-		flex: 0 1 16rem;
+		flex: 1 1 10rem;
+		/* a select's implicit min-width:auto stops it shrinking, which is what
+		 * pushed the row past the viewport on phones */
+		min-width: 0;
+		max-width: 16rem;
 	}
 
 	.music .play {
