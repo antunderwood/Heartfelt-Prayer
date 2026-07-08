@@ -5,18 +5,12 @@
 	import { goto } from '$app/navigation';
 	import { offline, prayers, sets, tags, updatePrayer, type Prayer } from '$lib/stores';
 
-	/* Quiet instrumental hymns bundled in static/music/, all openly licensed.
-	 * CC BY requires attribution, hence the credit line in the player. */
-	const TRACKS = [
-		{ file: 'hymn.m4a', name: 'Hymn', credit: 'Scott Buckley, CC BY 4.0' },
-		{ file: 'amazing-grace.m4a', name: 'Amazing Grace', credit: 'US Air Force Band, public domain' },
-		{ file: 'jesu-joy.m4a', name: 'Jesu, Joy of Man’s Desiring', credit: 'Kevin MacLeod, CC BY 3.0' },
-		{
-			file: 'leaning-everlasting-arms.m4a',
-			name: 'Leaning on the Everlasting Arms',
-			credit: 'Carol Laurence, CC BY 3.0'
-		}
-	];
+	/* Quiet instrumental tracks bundled in static/music/, hand-picked from Pixabay
+	 * (Pixabay Content Licence: free to use, no attribution required). */
+	const TRACKS = Array.from({ length: 9 }, (_, i) => ({
+		file: `${i + 1}.m4a`,
+		name: `Track ${i + 1}`
+	}));
 
 	// per device, like the theme override: safe because ssr is off app-wide
 	const storedTrack = localStorage.getItem('musicTrack');
@@ -25,7 +19,6 @@
 	let volume = $state(Number(localStorage.getItem('musicVolume') ?? 0.5));
 	let playing = $state(false);
 	let audio = $state<HTMLAudioElement>();
-	const credit = $derived(TRACKS.find((t) => t.file === trackFile)?.credit ?? '');
 
 	$effect(() => localStorage.setItem('musicTrack', trackFile));
 	$effect(() => localStorage.setItem('musicVolume', String(volume)));
@@ -305,7 +298,7 @@
 		</select>
 		<input type="range" min="0" max="1" step="0.05" bind:value={volume} aria-label="Music volume" />
 	</div>
-	<p class="credit">{credit}</p>
+	<p class="credit">Music from Pixabay</p>
 </section>
 <audio
 	bind:this={audio}

@@ -104,15 +104,15 @@ Psalm, New Testament, Gospel) appear.
 ## Music
 
 The Pray page has a small player (track picker, play/pause, volume; choice and volume are
-remembered per device) with quiet instrumental hymns that loop while you pray. A per-device
+remembered per device) with quiet instrumental tracks that loop while you pray. A per-device
 setting (Settings, Music, off by default) starts the music automatically when a prayer
-session begins; the player can still start or stop it during any session. The files
-live in `static/music/` (AAC, ~1-2 MB each), are streamed on demand rather than precached
-by the service worker, and are all openly licensed:
+session begins; the player can still start or stop it during any session.
 
-- *Hymn*, Scott Buckley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
-- *Amazing Grace*, The Strolling Strings, US Air Force Band (public domain)
-- *Jesu, Joy of Man's Desiring*, Kevin MacLeod, incompetech.com
-  ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/))
-- *Leaning on the Everlasting Arms*, Carol Laurence
-  ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/))
+The files live in `static/music/` as numbered AAC files (`1.m4a` ...), streamed on demand
+rather than precached by the service worker. They are hand-picked (human-composed, not
+AI-generated) Christian instrumental tracks from [Pixabay](https://pixabay.com/music/),
+used under the [Pixabay Content Licence](https://pixabay.com/service/license-summary/)
+(free to use, no attribution required, but not redistributable as standalone files). To
+change the set, drop MP3s in a folder and convert with
+`afconvert -f m4af -d aac -b 96000 in.mp3 N.m4a`, then update the track count in
+`src/routes/pray/+page.svelte`.
