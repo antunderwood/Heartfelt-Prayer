@@ -18,6 +18,8 @@
 	let trackFile = $state(TRACKS.some((t) => t.file === storedTrack) ? storedTrack! : TRACKS[0].file);
 	let volume = $state(Number(localStorage.getItem('musicVolume') ?? 0.5));
 	let playing = $state(false);
+	let currentTime = $state(0);
+	let duration = $state(0);
 	let audio = $state<HTMLAudioElement>();
 
 	$effect(() => localStorage.setItem('musicTrack', trackFile));
@@ -298,7 +300,10 @@
 		</select>
 		<input type="range" min="0" max="1" step="0.05" bind:value={volume} aria-label="Music volume" />
 	</div>
-	<p class="credit">Music from Pixabay</p>
+	{#if duration > 0}
+		<progress class="track-progress" value={currentTime} max={duration} aria-label="Track position"
+		></progress>
+	{/if}
 </section>
 <audio
 	bind:this={audio}
@@ -306,6 +311,8 @@
 	loop
 	preload="none"
 	bind:volume
+	bind:currentTime
+	bind:duration
 	onplay={() => (playing = true)}
 	onpause={() => (playing = false)}
 ></audio>
@@ -502,21 +509,48 @@
 
 	.music select {
 		width: auto;
-		flex: 1 1 10rem;
+		flex: 1 1 8rem;
 		/* a select's implicit min-width:auto stops it shrinking, which is what
 		 * pushed the row past the viewport on phones */
 		min-width: 0;
-		max-width: 16rem;
+		max-width: 11rem;
+		font-size: 0.8rem;
+		padding: 0.3rem 0.55rem;
 	}
 
 	.music .play {
-		padding: 0.5rem 0.7rem;
+		padding: 0.4rem 0.55rem;
 		line-height: 0; /* svg-only content: stop line box inflating the button */
 	}
 
 	.music input[type='range'] {
-		width: 6.5rem;
+		width: 5.5rem;
 		accent-color: var(--gold);
+	}
+
+	.track-progress {
+		display: block;
+		width: 100%;
+		max-width: 26rem;
+		margin: 0.5rem auto 0;
+		height: 3px;
+		appearance: none;
+		border: none;
+		background: var(--linen-deep);
+		border-radius: 999px;
+		overflow: hidden;
+	}
+
+	.track-progress::-webkit-progress-bar {
+		background: var(--linen-deep);
+	}
+
+	.track-progress::-webkit-progress-value {
+		background: var(--gold);
+	}
+
+	.track-progress::-moz-progress-bar {
+		background: var(--gold);
 	}
 
 	/* On phones, give the slider its own line: a wider track is easier to grab
@@ -527,11 +561,5 @@
 			width: auto;
 			max-width: 14rem;
 		}
-	}
-
-	.credit {
-		font-size: 0.72rem;
-		color: var(--ink-soft);
-		margin: 0.4rem 0 0;
 	}
 </style>

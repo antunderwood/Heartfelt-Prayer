@@ -49,6 +49,12 @@
 		in order or shuffled. Move between prayers with the on-screen buttons, the arrow keys, or by
 		swiping. Mark a prayer answered right from here, with an optional note on how.
 	</p>
+	<p>
+		Quiet instrumental music can play while you pray. The small player at the foot of the page
+		picks the track, starts and pauses it, sets the volume, and shows how far through the track
+		is; each track loops until you pause it, and your choice and volume are remembered on this
+		device.
+	</p>
 </section>
 
 <section class="card block">
@@ -70,6 +76,10 @@
 		<li>
 			<strong>Daily reading:</strong> choose whether Today shows the verse of the day, the fuller
 			reading, or both, and which sections of the fuller reading appear.
+		</li>
+		<li>
+			<strong>Music:</strong> start music automatically whenever a prayer session begins. Off
+			unless you turn it on, and this device only; the player on the Pray page works either way.
 		</li>
 		<li>
 			<strong>Keep me unlocked:</strong> on this device only. On, your prayers open without a
