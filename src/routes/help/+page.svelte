@@ -7,7 +7,7 @@
 <h1>Using Heartfelt</h1>
 <p class="muted intro">
 	Heartfelt is a private prayer list. Everything you write is encrypted before it leaves your
-	device, so nobody else, not even whoever runs this app, can read it.
+	device, so nobody else, not those who host this app, can read it.
 </p>
 
 <section class="card block">
@@ -53,7 +53,7 @@
 		Quiet instrumental music can play while you pray. The small player at the foot of the page
 		picks the track, starts and pauses it, sets the volume, and shows how far through the track
 		is; each track loops until you pause it, and your choice and volume are remembered on this
-		device.
+		device. The music comes from <a href="https://pixabay.com/music/" target="_blank" rel="noopener">Pixabay</a>.
 	</p>
 </section>
 
