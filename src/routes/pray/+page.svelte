@@ -15,6 +15,7 @@
 	// per device, like the theme override: safe because ssr is off app-wide
 	const storedTrack = localStorage.getItem('musicTrack');
 	const musicAuto = localStorage.getItem('musicAuto') === '1'; // Settings > Music
+	const musicShuffle = localStorage.getItem('musicShuffle') === '1'; // Settings > Music
 	let trackFile = $state(TRACKS.some((t) => t.file === storedTrack) ? storedTrack! : TRACKS[0].file);
 	let volume = $state(Number(localStorage.getItem('musicVolume') ?? 0.5));
 	let playing = $state(false);
@@ -28,6 +29,17 @@
 	async function trackChanged() {
 		if (!playing) return;
 		await tick(); // let the new src reach the DOM before resuming
+		audio?.play();
+	}
+
+	// Called on natural end of a track (no `loop` attribute so this fires); advances
+	// to a random track when shuffle is on, otherwise the next one in TRACKS order.
+	async function trackEnded() {
+		const i = TRACKS.findIndex((t) => t.file === trackFile);
+		trackFile = musicShuffle
+			? TRACKS[Math.floor(Math.random() * TRACKS.length)].file
+			: TRACKS[(i + 1) % TRACKS.length].file;
+		await tick();
 		audio?.play();
 	}
 
@@ -308,13 +320,13 @@
 <audio
 	bind:this={audio}
 	src="/music/{trackFile}"
-	loop
 	preload="none"
 	bind:volume
 	bind:currentTime
 	bind:duration
 	onplay={() => (playing = true)}
 	onpause={() => (playing = false)}
+	onended={trackEnded}
 ></audio>
 
 <style>

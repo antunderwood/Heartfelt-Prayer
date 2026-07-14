@@ -32,6 +32,7 @@
 	let keepUnlocked = $state(true);
 	// per device, like the theme override (ssr is off, so localStorage is safe here)
 	let musicAuto = $state(localStorage.getItem('musicAuto') === '1');
+	let musicShuffle = $state(localStorage.getItem('musicShuffle') === '1');
 	let oldPw = $state('');
 	let newPw = $state('');
 	let confirmPw = $state('');
@@ -56,6 +57,11 @@
 	function toggleMusicAuto() {
 		musicAuto = !musicAuto;
 		localStorage.setItem('musicAuto', musicAuto ? '1' : '0');
+	}
+
+	function toggleMusicShuffle() {
+		musicShuffle = !musicShuffle;
+		localStorage.setItem('musicShuffle', musicShuffle ? '1' : '0');
 	}
 
 	async function submitPassword(e: SubmitEvent) {
@@ -132,6 +138,10 @@
 	<label class="check">
 		<input type="checkbox" checked={musicAuto} onchange={toggleMusicAuto} />
 		Start music automatically when praying
+	</label>
+	<label class="check">
+		<input type="checkbox" checked={musicShuffle} onchange={toggleMusicShuffle} />
+		Shuffle tracks
 	</label>
 	<p class="muted small">
 		Also just this device. Either way, the player on the Pray page can start or stop the music
