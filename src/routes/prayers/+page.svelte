@@ -468,29 +468,34 @@
 						</svg>
 					</button>
 					<h2>{p.content.title}</h2>
-					<!-- five permanently visible verbs per row, one of them Delete, became one
-					     control: the row is quiet until you ask it for something -->
-					<details class="row-more">
-						<summary aria-label="Actions for {p.content.title}">
-							<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor">
-								<circle cx="3" cy="8" r="1.4" /><circle cx="8" cy="8" r="1.4" /><circle cx="13" cy="8" r="1.4" />
-							</svg>
-						</summary>
-						<div class="prayer-actions">
-							<button class="icon" onclick={() => startEdit(p)}>Edit</button>
-							<a class="icon" href="/answered?mark={p.id}">Mark as answered</a>
-							{#if activeSet}
-								<button class="icon" onclick={() => removeFromSet(p)}>Remove from set</button>
-							{/if}
-							<button class="icon" onclick={() => updatePrayer(p.id, { archived: !p.archived })}>
-								{p.archived ? 'Restore' : 'Archive'}
-							</button>
-							{#if p.archived}
-								<button class="danger" onclick={() => askRemovePrayer(p)}>Delete</button>
-							{/if}
-						</div>
-					</details>
 				</div>
+				<!-- five permanently visible verbs per row, one of them Delete, became one
+				     control: the row is quiet until you ask it for something.
+				     Sibling of .prayer-head, not nested in its flex row: the summary is
+				     absolutely positioned over the header (anchored on .prayer below), and
+				     the opened .prayer-actions is a normal full-width block, so it pushes the
+				     body down instead of squeezing into a narrow flex cell and overlapping
+				     the title, which is what it did before. -->
+				<details class="row-more">
+					<summary aria-label="Actions for {p.content.title}">
+						<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor">
+							<circle cx="3" cy="8" r="1.4" /><circle cx="8" cy="8" r="1.4" /><circle cx="13" cy="8" r="1.4" />
+						</svg>
+					</summary>
+					<div class="prayer-actions">
+						<button class="icon" onclick={() => startEdit(p)}>Edit</button>
+						<a class="icon" href="/answered?mark={p.id}">Mark as answered</a>
+						{#if activeSet}
+							<button class="icon" onclick={() => removeFromSet(p)}>Remove from set</button>
+						{/if}
+						<button class="icon" onclick={() => updatePrayer(p.id, { archived: !p.archived })}>
+							{p.archived ? 'Restore' : 'Archive'}
+						</button>
+						{#if p.archived}
+							<button class="danger" onclick={() => askRemovePrayer(p)}>Delete</button>
+						{/if}
+					</div>
+				</details>
 				{#if p.content.body}<p class="body">{p.content.body}</p>{/if}
 				{#if p.tagIds.length > 0}
 					<div class="chips">
@@ -812,6 +817,9 @@
 		display: flex;
 		align-items: center;
 		gap: 0.35rem;
+		/* clears the absolutely positioned "⋯" button below so a long title never
+		 * runs under it */
+		padding-right: 3rem;
 	}
 
 	.prayer-head h2 {
@@ -821,6 +829,14 @@
 		line-height: 1.2;
 		margin: 0;
 		flex: 1;
+	}
+
+	/* the containing block for .row-more summary's absolute position below: the row
+	 * disclosure sits over the card's own top-right corner rather than in the header's
+	 * flex row, so opening it can no longer squeeze .prayer-actions into a sliver of
+	 * width and overlap the title. */
+	.prayer {
+		position: relative;
 	}
 
 	/* 44px, both of them: these were 20.8px and 23.2px, the two smallest targets on the
@@ -857,8 +873,12 @@
 		cursor: default;
 	}
 
-	.row-more {
-		flex-shrink: 0;
+	/* card padding is 1rem 1.15rem: these offsets put the button flush with where the
+	 * header content itself starts, matching where it sat when it was a flex child */
+	.row-more summary {
+		position: absolute;
+		top: 1rem;
+		right: 1.15rem;
 	}
 
 	.row-more summary {
@@ -879,7 +899,6 @@
 	}
 
 	.prayer.dragging {
-		position: relative;
 		box-shadow: 0 12px 28px #23294640;
 	}
 
