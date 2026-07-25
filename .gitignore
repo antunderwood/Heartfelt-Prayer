@@ -25,3 +25,7 @@ vite.config.ts.timestamp-*
 # generated
 src/worker-configuration.d.ts
 .wrangler/
+
+# Impeccable: machine-local, per the skill's own docs
+.impeccable/config.local.json
+.impeccable/hook.cache.json

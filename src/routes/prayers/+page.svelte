@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { page } from '$app/state';
+	import ConfirmDialog, { type Ask } from '$lib/ConfirmDialog.svelte';
 	import {
 		TAG_COLORS,
 		addPrayer,
@@ -7,7 +9,6 @@
 		deletePrayer,
 		deleteSet,
 		deleteTag,
-		offline,
 		prayers,
 		reorderPrayers,
 		sets,
@@ -55,6 +56,29 @@
 			: []
 	);
 
+	const filterTag = $derived($tags.find((t) => t.id === filterTagId) ?? null);
+	/* The three filters are independent, and the list heading only ever named one of them, so
+	 * a set plus a tag plus archived read as "Archived prayers" with two invisible filters
+	 * still suppressing rows. This states all of it in one line. */
+	const activeFilters = $derived(
+		[activeSet ? `in ${activeSet.name}` : null, filterTag ? `tagged ${filterTag.name}` : null].filter(
+			(x) => x !== null
+		)
+	);
+
+	function clearFilters() {
+		activeSetId = null;
+		filterTagId = null;
+	}
+
+	// arriving from "Add a prayer" elsewhere in the app: open the form, don't just land here
+	let addHandled = false;
+	$effect(() => {
+		if (addHandled || page.url.searchParams.get('add') !== '1') return;
+		addHandled = true;
+		startAdd();
+	});
+
 	// drag-to-reorder: the DOM order never changes mid-drag, only lives as transforms
 	// (translateY) on the dragged card and the cards it displaces — a stripped-down FLIP.
 	// The real order is only committed once, on drop.
@@ -65,6 +89,9 @@
 	let dragStartY = 0;
 	let dragRects: { id: string; top: number; height: number }[] = [];
 	let dragStep = 0; // card height + the list's row gap, i.e. how far a displaced card slides
+
+	// announced, because a reorder is otherwise a purely visual event
+	let moveNote = $state('');
 
 	function tagById(id: string) {
 		return $tags.find((t) => t.id === id);
@@ -125,7 +152,8 @@
 			}
 			editingId = null;
 		} catch {
-			formError = 'Could not save. Check your connection and try again.';
+			// not a connection problem: a lost connection queues the write instead of failing
+			formError = 'Could not save that. Nothing was lost, so try again.';
 		}
 	}
 
@@ -150,13 +178,25 @@
 		const j = i + dir;
 		if (j < 0 || j >= ids.length) return;
 		[ids[i], ids[j]] = [ids[j], ids[i]];
+		moveNote = `${p.content.title}, now ${j + 1} of ${ids.length}`;
 		await commitVisibleOrder(ids);
 	}
 
-	function startDrag(e: PointerEvent, id: string) {
-		if ($offline || visible.length < 2) return;
+	/* Reordering used to be a pair of 22px arrow buttons 1.6px apart, which on a phone was a
+	 * mis-tap generator for a silent, unconfirmed change. The handle is now the only reorder
+	 * control: drag it with a pointer, or focus it and use the arrow keys. */
+	function handleKey(e: KeyboardEvent, p: Prayer) {
+		if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
 		e.preventDefault();
+		move(p, e.key === 'ArrowUp' ? -1 : 1);
+	}
+
+	function startDrag(e: PointerEvent, id: string) {
+		if (visible.length < 2) return;
 		const ids = visible.map((v) => v.id);
+		// a row removed since the last render leaves a null behind, and reading its rect threw
+		if (ids.some((rid) => !itemEls[rid])) return;
+		e.preventDefault();
 		dragFrom = ids.indexOf(id);
 		dragTo = dragFrom;
 		dragStartY = e.clientY;
@@ -223,7 +263,10 @@
 		dragRects = [];
 		dragStep = 0;
 
-		if (ids.join() !== visible.map((v) => v.id).join()) await commitVisibleOrder(ids);
+		if (ids.join() !== visible.map((v) => v.id).join()) {
+			moveNote = 'New order saved';
+			await commitVisibleOrder(ids);
+		}
 	}
 
 	async function removeFromSet(p: Prayer) {
@@ -244,19 +287,44 @@
 		newSetName = '';
 	}
 
-	async function removeSet() {
+	// the dialog itself now lives in $lib/ConfirmDialog.svelte, shared with Settings
+	let ask = $state<Ask | null>(null);
+
+	function askRemoveSet() {
 		if (!activeSet) return;
-		if (!confirm(`Delete the set "${activeSet.name}"? The prayers themselves are kept.`)) return;
-		const id = activeSet.id;
-		activeSetId = null;
-		await deleteSet(id);
+		const set = activeSet;
+		ask = {
+			heading: `Delete the set “${set.name}”?`,
+			detail: 'The prayers themselves are kept.',
+			confirmLabel: 'Delete set',
+			run: async () => {
+				activeSetId = null;
+				await deleteSet(set.id);
+			}
+		};
 	}
 
-	async function removeTag(id: string) {
+	function askRemoveTag(id: string) {
 		const t = tagById(id);
-		if (!t || !confirm(`Delete the tag "${t.name}"? Prayers keep their other tags.`)) return;
-		if (filterTagId === id) filterTagId = null;
-		await deleteTag(id);
+		if (!t) return;
+		ask = {
+			heading: `Delete the tag “${t.name}”?`,
+			detail: 'Prayers keep their other tags.',
+			confirmLabel: 'Delete tag',
+			run: async () => {
+				if (filterTagId === id) filterTagId = null;
+				await deleteTag(id);
+			}
+		};
+	}
+
+	function askRemovePrayer(p: Prayer) {
+		ask = {
+			heading: `Delete “${p.content.title}” for good?`,
+			detail: 'Archiving keeps it instead. This cannot be undone.',
+			confirmLabel: 'Delete for good',
+			run: () => deletePrayer(p.id)
+		};
 	}
 
 	// tag editing
@@ -275,11 +343,6 @@
 		if (!edit || !edit.name.trim()) return;
 		await updateTag(id, edit.name.trim(), edit.color);
 	}
-
-	async function remove(p: Prayer) {
-		if (!confirm(`Delete "${p.content.title}" for good? Archiving keeps it instead.`)) return;
-		await deletePrayer(p.id);
-	}
 </script>
 
 <svelte:head><title>Prayers — Heartfelt</title></svelte:head>
@@ -290,7 +353,7 @@
 		<h1>Prayers</h1>
 	</div>
 	{#if !showArchived}
-		<button onclick={startAdd} disabled={$offline}>Add prayer</button>
+		<button onclick={startAdd}>Add prayer</button>
 	{/if}
 </section>
 
@@ -298,42 +361,11 @@
 	{@render editor()}
 {/if}
 
-<section>
-	<p class="rubric">Prayer sets</p>
-	<div class="chips">
-		<button class="chip-btn" class:active={activeSetId === null} onclick={() => (activeSetId = null)}>
-			All prayers
-		</button>
-		{#each $sets as s (s.id)}
-			<button class="chip-btn" class:active={activeSetId === s.id} onclick={() => (activeSetId = activeSetId === s.id ? null : s.id)}>
-				{s.name} <span class="count">{s.prayerIds.length}</span>
-			</button>
-		{/each}
-		<form class="inline-add" onsubmit={createSet}>
-			<input type="text" bind:value={newSetName} placeholder="New set…" disabled={$offline} />
-		</form>
-	</div>
-
-	{#if activeSet}
-		<div class="set-tools">
-			{#if notInActiveSet.length > 0}
-				<select bind:value={addToSetId} onchange={addPrayerToSet} disabled={$offline}>
-					<option value="">Add a prayer to this set…</option>
-					{#each notInActiveSet as p (p.id)}
-						<option value={p.id}>{p.content.title}</option>
-					{/each}
-				</select>
-			{/if}
-			<button class="danger" onclick={removeSet} disabled={$offline}>Delete set</button>
-		</div>
-	{/if}
-</section>
-
 {#if $tags.length > 0}
 	<section>
 		<div class="rubric-row">
 			<p class="rubric">Tags</p>
-			<button class="icon" onclick={toggleTagEditor} disabled={$offline}>
+			<button class="icon" onclick={toggleTagEditor}>
 				{editingTags ? 'Done' : 'Edit tags'}
 			</button>
 		</div>
@@ -343,18 +375,7 @@
 					{#if tagEdits[t.id]}
 						<li>
 							<input type="text" bind:value={tagEdits[t.id].name} maxlength="50" aria-label="Tag name" />
-							<div class="swatches" role="radiogroup" aria-label="Tag colour">
-								{#each TAG_COLORS as c (c)}
-									<button
-										type="button"
-										class="swatch"
-										class:selected={tagEdits[t.id].color === c}
-										style="background: {c}"
-										onclick={() => (tagEdits[t.id].color = c)}
-										aria-label="Colour {c}"
-									></button>
-								{/each}
-							</div>
+							{@render swatches(`colour-${t.id}`, tagEdits[t.id].color, (c) => (tagEdits[t.id].color = c))}
 							<button
 								class="quiet"
 								onclick={() => saveTag(t.id)}
@@ -363,7 +384,7 @@
 							>
 								Save
 							</button>
-							<button class="icon" onclick={() => removeTag(t.id)}>Delete</button>
+							<button class="danger" onclick={() => askRemoveTag(t.id)}>Delete</button>
 						</li>
 					{/if}
 				{/each}
@@ -371,12 +392,15 @@
 		{:else}
 			<div class="chips">
 				{#each $tags as t (t.id)}
+					<!-- The class marks the *selected* chip, not the unselected ones. Marking the
+					     others is what made a resting filter row look entirely switched on while
+					     aria-pressed was false on every chip in it. -->
 					<button
 						class="chip"
-						class:dim={filterTagId !== null && filterTagId !== t.id}
+						class:on={filterTagId === t.id}
 						style="--tag: {t.color}"
+						aria-pressed={filterTagId === t.id}
 						onclick={() => (filterTagId = filterTagId === t.id ? null : t.id)}
-						title="Filter by this tag"
 					>
 						{t.name}
 					</button>
@@ -387,7 +411,15 @@
 {/if}
 
 <section class="list-head">
-	<p class="rubric">{showArchived ? 'Archived prayers' : activeSet ? activeSet.name : 'Prayers'}</p>
+	<div>
+		<p class="rubric">{showArchived ? 'Archived prayers' : 'Prayers'}</p>
+		{#if activeFilters.length > 0}
+			<p class="filter-note">
+				Showing prayers {activeFilters.join(' and ')}.
+				<button class="icon" onclick={clearFilters}>Clear</button>
+			</p>
+		{/if}
+	</div>
 	<div class="list-actions">
 		<button class="icon" onclick={() => (showArchived = !showArchived)}>
 			{showArchived ? 'Back to current' : `Archived (${$prayers.filter((p) => p.archived && !p.answeredAt).length})`}
@@ -395,22 +427,24 @@
 	</div>
 </section>
 
+<p class="sr-only" role="status">{moveNote}</p>
+
 {#if visible.length === 0 && editingId !== 'new'}
 	<div class="card empty">
 		{#if showArchived}
-			<p class="muted">Nothing archived{activeSet ? ' in this set' : ''}.</p>
+			<p class="muted">Nothing archived{activeFilters.length > 0 ? ` ${activeFilters.join(' and ')}` : ''}.</p>
+		{:else if activeFilters.length > 0}
+			<p class="muted">No prayers {activeFilters.join(' and ')}.</p>
+			<div class="empty-actions"><button class="quiet" onclick={clearFilters}>Clear filters</button></div>
 		{:else}
-			<p class="muted">
-				{filterTagId || activeSet
-					? 'No prayers here yet. Clear the filter or add one.'
-					: 'No prayers yet. Add the first thing on your heart.'}
-			</p>
+			<p class="muted">No prayers yet. Add the first thing on your heart.</p>
+			<div class="empty-actions"><button onclick={startAdd}>Add prayer</button></div>
 		{/if}
 	</div>
 {/if}
 
 <ul class="prayer-list" class:dragging-active={draggingId !== null}>
-	{#each visible as p, i (p.id)}
+	{#each visible as p (p.id)}
 		<li class="card prayer" class:dragging={draggingId === p.id} bind:this={itemEls[p.id]}>
 			{#if editingId === p.id}
 				{@render editor()}
@@ -418,18 +452,44 @@
 				<div class="prayer-head">
 					<button
 						class="drag-handle"
-						aria-label="Drag to reorder"
-						disabled={$offline || visible.length < 2}
+						aria-label="Reorder {p.content.title}. Drag, or use the arrow keys."
+						disabled={visible.length < 2}
+						title={visible.length < 2 ? 'Nothing to reorder yet' : 'Drag, or use the arrow keys'}
 						onpointerdown={(e) => startDrag(e, p.id)}
 						onpointermove={onDragMove}
 						onpointerup={endDrag}
 						onpointercancel={endDrag}
-					>⠿</button>
-					<h3>{p.content.title}</h3>
-					<div class="order-btns">
-						<button class="icon" onclick={() => move(p, -1)} disabled={i === 0 || $offline} aria-label="Move up">↑</button>
-						<button class="icon" onclick={() => move(p, 1)} disabled={i === visible.length - 1 || $offline} aria-label="Move down">↓</button>
-					</div>
+						onkeydown={(e) => handleKey(e, p)}
+					>
+						<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="currentColor">
+							<circle cx="6" cy="3" r="1.3" /><circle cx="10" cy="3" r="1.3" />
+							<circle cx="6" cy="8" r="1.3" /><circle cx="10" cy="8" r="1.3" />
+							<circle cx="6" cy="13" r="1.3" /><circle cx="10" cy="13" r="1.3" />
+						</svg>
+					</button>
+					<h2>{p.content.title}</h2>
+					<!-- five permanently visible verbs per row, one of them Delete, became one
+					     control: the row is quiet until you ask it for something -->
+					<details class="row-more">
+						<summary aria-label="Actions for {p.content.title}">
+							<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor">
+								<circle cx="3" cy="8" r="1.4" /><circle cx="8" cy="8" r="1.4" /><circle cx="13" cy="8" r="1.4" />
+							</svg>
+						</summary>
+						<div class="prayer-actions">
+							<button class="icon" onclick={() => startEdit(p)}>Edit</button>
+							<a class="icon" href="/answered?mark={p.id}">Mark as answered</a>
+							{#if activeSet}
+								<button class="icon" onclick={() => removeFromSet(p)}>Remove from set</button>
+							{/if}
+							<button class="icon" onclick={() => updatePrayer(p.id, { archived: !p.archived })}>
+								{p.archived ? 'Restore' : 'Archive'}
+							</button>
+							{#if p.archived}
+								<button class="danger" onclick={() => askRemovePrayer(p)}>Delete</button>
+							{/if}
+						</div>
+					</details>
 				</div>
 				{#if p.content.body}<p class="body">{p.content.body}</p>{/if}
 				{#if p.tagIds.length > 0}
@@ -439,28 +499,99 @@
 						{/each}
 					</div>
 				{/if}
-				<div class="prayer-actions">
-					<button class="icon" onclick={() => startEdit(p)} disabled={$offline}>Edit</button>
-					<a class="icon" href="/answered?mark={p.id}">Mark answered</a>
-					{#if activeSet}
-						<button class="icon" onclick={() => removeFromSet(p)} disabled={$offline}>Remove from set</button>
-					{/if}
-					<button class="icon" onclick={() => updatePrayer(p.id, { archived: !p.archived })} disabled={$offline}>
-						{p.archived ? 'Restore' : 'Archive'}
-					</button>
-					{#if p.archived}
-						<button class="icon" onclick={() => remove(p)} disabled={$offline}>Delete</button>
-					{/if}
-				</div>
 			{/if}
 		</li>
 	{/each}
 </ul>
 
+<!-- Sets are a way of arranging prayers, so they sit after them rather than above them, and
+     they do not exist at all until there is something to arrange. -->
+{#if $prayers.length > 0}
+	<section class="sets">
+		<p class="rubric">Prayer sets</p>
+		<div class="chips">
+			<button
+				class="chip-btn"
+				class:active={activeSetId === null}
+				aria-pressed={activeSetId === null}
+				onclick={() => (activeSetId = null)}
+			>
+				All prayers
+			</button>
+			{#each $sets as s (s.id)}
+				<button
+					class="chip-btn"
+					class:active={activeSetId === s.id}
+					aria-pressed={activeSetId === s.id}
+					onclick={() => (activeSetId = activeSetId === s.id ? null : s.id)}
+				>
+					{s.name} <span class="count">{s.prayerIds.length}</span>
+				</button>
+			{/each}
+		</div>
+
+		<form class="inline-add" onsubmit={createSet}>
+			<label for="new-set">New set</label>
+			<div class="inline-add-row">
+				<input id="new-set" type="text" bind:value={newSetName} maxlength="50" />
+				<!-- the only way to submit this used to be the Enter key, on an unlabelled field -->
+				<button class="quiet" type="submit" disabled={!newSetName.trim()}>Create</button>
+			</div>
+		</form>
+
+		{#if activeSet}
+			<div class="set-tools">
+				{#if notInActiveSet.length > 0}
+					<select bind:value={addToSetId} onchange={addPrayerToSet} aria-label="Add a prayer to this set">
+						<option value="">Add a prayer to this set…</option>
+						{#each notInActiveSet as p (p.id)}
+							<option value={p.id}>{p.content.title}</option>
+						{/each}
+					</select>
+				{/if}
+				<button class="danger" onclick={askRemoveSet}>Delete set</button>
+			</div>
+		{/if}
+	</section>
+{/if}
+
+<ConfirmDialog bind:ask />
+
+{#snippet swatches(name: string, selected: string, pick: (c: string) => void)}
+	<!-- Ten colours were ten 18px targets inside a div with role="radiogroup" whose children
+	     were plain buttons with no aria-checked, so the chosen colour could not be determined
+	     without sight, and its name was read out as a hex code. Real radios carry the state
+	     and the arrow-key handling; the disclosure keeps it to one control until wanted. -->
+	<details class="colour-picker">
+		<summary>
+			<span class="swatch-preview" style="background: {selected}"></span>
+			{TAG_NAMES[selected] ?? 'Colour'}
+		</summary>
+		<fieldset class="swatch-set">
+			<legend class="sr-only">Tag colour</legend>
+			{#each TAG_COLORS as c (c)}
+				<label class="swatch">
+					<input type="radio" {name} value={c} checked={selected === c} onchange={() => pick(c)} />
+					<span class="disc" style="background: {c}"></span>
+					<span class="sr-only">{TAG_NAMES[c] ?? c}</span>
+				</label>
+			{/each}
+		</fieldset>
+	</details>
+{/snippet}
+
 {#snippet editor()}
 	<form class="card editor" onsubmit={saveForm}>
 		<label for="p-title">Title</label>
-		<input id="p-title" type="text" bind:value={formTitle} required maxlength="200" />
+		<input
+			id="p-title"
+			type="text"
+			bind:value={formTitle}
+			required
+			maxlength="200"
+			aria-invalid={!!formError}
+			aria-describedby={formError ? 'form-error' : undefined}
+		/>
 		<label for="p-body">Prayer</label>
 		<textarea id="p-body" bind:value={formBody} maxlength="10000"></textarea>
 		{#if $tags.length > 0}
@@ -470,8 +601,9 @@
 					<button
 						type="button"
 						class="chip"
-						class:dim={!formTagIds.includes(t.id)}
+						class:on={formTagIds.includes(t.id)}
 						style="--tag: {t.color}"
+						aria-pressed={formTagIds.includes(t.id)}
 						onclick={() => toggleFormTag(t.id)}
 					>
 						{t.name}
@@ -480,28 +612,35 @@
 			</div>
 		{/if}
 		<div class="new-tag">
-			<input type="text" bind:value={newTagName} placeholder="New tag…" maxlength="50" />
-			<div class="swatches" role="radiogroup" aria-label="Tag colour">
-				{#each TAG_COLORS as c (c)}
-					<button
-						type="button"
-						class="swatch"
-						class:selected={newTagColor === c}
-						style="background: {c}"
-						onclick={() => (newTagColor = c)}
-						aria-label="Colour {c}"
-					></button>
-				{/each}
-			</div>
+			<label class="sr-only" for="new-tag-name">New tag</label>
+			<input id="new-tag-name" type="text" bind:value={newTagName} placeholder="New tag…" maxlength="50" />
+			{@render swatches('colour-new', newTagColor, (c) => (newTagColor = c))}
 			<button type="button" class="quiet" onclick={createTagInline} disabled={!newTagName.trim()}>Add tag</button>
 		</div>
-		{#if formError}<p class="error">{formError}</p>{/if}
+		{#if formError}<p id="form-error" class="error" role="alert">{formError}</p>{/if}
 		<div class="editor-actions">
 			<button type="submit">{editingId === 'new' ? 'Add prayer' : 'Save'}</button>
 			<button type="button" class="quiet" onclick={() => (editingId = null)}>Cancel</button>
 		</div>
 	</form>
 {/snippet}
+
+<script lang="ts" module>
+	/* Spoken names for the palette: the swatch label used to be the raw hex, which a screen
+	 * reader reads out as "Colour hash a six four b four three c". */
+	const TAG_NAMES: Record<string, string> = {
+		'#a64b3c': 'Clay',
+		'#b8862d': 'Old gold',
+		'#6b7a3a': 'Olive',
+		'#3e6b4f': 'Pine',
+		'#33707a': 'Teal',
+		'#4a6285': 'Slate',
+		'#5f4b8b': 'Violet',
+		'#7a3e66': 'Plum',
+		'#a34a5f': 'Rose',
+		'#6e675c': 'Stone'
+	};
+</script>
 
 <style>
 	section {
@@ -533,16 +672,13 @@
 		gap: 0.5rem;
 	}
 
-	.rubric-row .icon {
-		font-size: 0.8rem;
-	}
-
 	.tag-editor {
 		list-style: none;
 		padding: 0;
 		margin: 0.25rem 0 0;
 		display: grid;
-		gap: 0.5rem;
+		/* the list rhythm, as everywhere else */
+		gap: 0.75rem;
 	}
 
 	.tag-editor li {
@@ -554,55 +690,79 @@
 
 	.tag-editor input {
 		width: 9rem;
-		font-size: 0.85rem;
-		padding: 0.3rem 0.6rem;
 	}
 
-	.tag-editor .quiet,
-	.tag-editor .icon {
-		font-size: 0.8rem;
-		padding: 0.3rem 0.7rem;
-	}
-
+	/* 0.5rem, not 0.4rem: chips are the one control tier deliberately kept under 44px, so
+	 * they lean on WCAG 2.5.8's spacing allowance and need the 8px to earn it */
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.4rem;
+		gap: 0.5rem;
 		align-items: center;
 	}
 
+	/* Filled means selected, here and in the editor and in the sets row. A filter row at rest
+	 * is a row of outline chips, which is also what tells it apart from the informational tag
+	 * chips on the prayer rows below it: those keep the filled tint, because a label is not a
+	 * control with a state. */
 	button.chip {
 		cursor: pointer;
+		min-height: 1.75rem;
+		padding-inline: 0.6rem;
+		color: var(--ink);
+		border-color: var(--field-border);
+		background: transparent;
 	}
 
-	.chip.dim {
-		opacity: 0.45;
+	/* The tag's own colour returns, and the edge doubles. Fill-presence plus border weight
+	 * means the state is not carried by hue alone, which it was: pressed against unpressed
+	 * measured 1.50:1 on the label and 1.48:1 on the border. Padding compensates for the
+	 * extra border so the chip does not jump 2px wider when pressed. */
+	button.chip.on {
+		color: var(--tag-ink);
+		border: 2px solid var(--tag-ink);
+		background: color-mix(in srgb, var(--tag-ink) 10%, transparent);
+		padding-inline: calc(0.6rem - 1px);
 	}
 
 	.chip-btn {
 		background: transparent;
 		color: var(--ink);
-		border: 1px solid var(--linen-deep);
+		border: 1px solid var(--field-border);
 		border-radius: 999px;
-		font-size: 0.8rem;
-		padding: 0.15rem 0.7rem;
+		font-size: 0.85rem;
+		padding: 0.25rem 0.7rem;
+		min-height: 1.75rem;
 	}
 
 	.chip-btn.active {
-		border-color: var(--gold);
+		border-color: var(--gold-text);
 		background: color-mix(in srgb, var(--gold) 12%, transparent);
 	}
 
 	.count {
 		color: var(--ink-soft);
-		font-size: 0.7rem;
+		font-size: 0.72rem;
+	}
+
+	.filter-note {
+		font-size: 0.85rem;
+		color: var(--ink-soft);
+		margin: 0.15rem 0 0;
+	}
+
+	.inline-add {
+		margin-top: 0.75rem;
+	}
+
+	.inline-add-row {
+		display: flex;
+		gap: 0.5rem;
+		align-items: center;
 	}
 
 	.inline-add input {
-		width: 7.5rem;
-		padding: 0.15rem 0.6rem;
-		font-size: 0.8rem;
-		border-radius: 999px;
+		width: 10rem;
 	}
 
 	.set-tools {
@@ -616,18 +776,20 @@
 	.set-tools select {
 		width: auto;
 		flex: 1;
-		font-size: 0.85rem;
 	}
 
-	.set-tools .danger {
-		font-size: 0.8rem;
-		padding: 0.3rem 0.7rem;
+	.sets {
+		margin-top: 2rem;
+		padding-top: 1.25rem;
+		border-top: 1px solid var(--rule);
 	}
 
 	.list-head {
 		display: flex;
 		justify-content: space-between;
 		align-items: baseline;
+		gap: 0.75rem;
+		flex-wrap: wrap;
 		margin-top: 2rem;
 	}
 
@@ -648,27 +810,41 @@
 
 	.prayer-head {
 		display: flex;
-		align-items: start;
-		gap: 0.5rem;
+		align-items: center;
+		gap: 0.35rem;
 	}
 
-	.prayer-head h3 {
+	.prayer-head h2 {
+		font-family: var(--display);
 		font-size: 1.15rem;
+		font-weight: 550;
+		line-height: 1.2;
 		margin: 0;
 		flex: 1;
 	}
 
-	.drag-handle {
+	/* 44px, both of them: these were 20.8px and 23.2px, the two smallest targets on the
+	 * densest surface in the app */
+	.drag-handle,
+	.row-more summary {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 2.75rem;
+		height: 2.75rem;
+		flex-shrink: 0;
 		background: transparent;
 		border: none;
 		color: var(--ink-soft);
-		font-size: 1.1rem;
-		line-height: 1;
-		padding: 0.1rem 0.3rem;
+		border-radius: var(--radius);
+		cursor: pointer;
+	}
+
+	.drag-handle {
 		cursor: grab;
 		touch-action: none;
 		user-select: none;
-		flex-shrink: 0;
+		padding: 0;
 	}
 
 	.drag-handle:active {
@@ -676,8 +852,26 @@
 	}
 
 	.drag-handle:disabled {
-		opacity: 0.35;
+		/* 0.5, the one documented disabled value: 0.35 put this at 1.76:1 */
+		opacity: 0.5;
 		cursor: default;
+	}
+
+	.row-more {
+		flex-shrink: 0;
+	}
+
+	.row-more summary {
+		list-style: none;
+	}
+
+	.row-more summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.row-more[open] summary {
+		color: var(--ink);
+		background: var(--linen-deep);
 	}
 
 	.prayer-list.dragging-active li:not(.dragging) {
@@ -687,13 +881,6 @@
 	.prayer.dragging {
 		position: relative;
 		box-shadow: 0 12px 28px #23294640;
-	}
-
-	.order-btns {
-		display: flex;
-		gap: 0.1rem;
-		flex-shrink: 0;
-		margin-left: auto;
 	}
 
 	.body {
@@ -717,7 +904,7 @@
 	}
 
 	.prayer-actions .icon {
-		font-size: 0.8rem;
+		padding-inline: 0.5rem;
 	}
 
 	.editor {
@@ -734,30 +921,73 @@
 
 	.new-tag input {
 		width: 9rem;
+	}
+
+	.colour-picker summary {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		min-height: 2.75rem;
+		padding: 0 0.6rem;
 		font-size: 0.85rem;
-		padding: 0.3rem 0.6rem;
+		color: var(--ink-soft);
+		border: 1px solid var(--field-border);
+		border-radius: var(--radius);
+		cursor: pointer;
+		list-style: none;
 	}
 
-	.new-tag .quiet {
-		font-size: 0.8rem;
-		padding: 0.3rem 0.7rem;
+	.colour-picker summary::-webkit-details-marker {
+		display: none;
 	}
 
-	.swatches {
+	.swatch-preview {
+		width: 0.9rem;
+		height: 0.9rem;
+		border-radius: 50%;
+	}
+
+	.swatch-set {
 		display: flex;
-		gap: 0.25rem;
+		flex-wrap: wrap;
+		gap: 0.1rem;
+		margin: 0.35rem 0 0;
+		padding: 0;
+		border: 0;
 	}
 
+	/* the disc stays 18px, but the label around it is a 44px target */
 	.swatch {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 2.75rem;
+		height: 2.75rem;
+		cursor: pointer;
+	}
+
+	.swatch input {
+		position: absolute;
+		opacity: 0;
+		width: 0;
+		height: 0;
+	}
+
+	.swatch .disc {
 		width: 1.15rem;
 		height: 1.15rem;
 		border-radius: 50%;
 		border: 2px solid transparent;
-		padding: 0;
 	}
 
-	.swatch.selected {
+	.swatch input:checked + .disc {
 		border-color: var(--ink);
+		outline: 1px solid var(--field-border);
+	}
+
+	.swatch input:focus-visible + .disc {
+		outline: 2px solid var(--gold-text);
+		outline-offset: 2px;
 	}
 
 	.editor-actions {
@@ -771,4 +1001,9 @@
 		text-align: center;
 		padding: 2rem 1rem;
 	}
+
+	.empty-actions {
+		margin-top: 0.75rem;
+	}
+
 </style>

@@ -6,10 +6,23 @@
 	--ink-soft: #4a5072;
 	--linen: #f6f4ee; /* reading ground */
 	--linen-deep: #edeae0; /* cards, wells */
-	--gold: #c08a2e; /* rubrics and hairlines only */
+	--gold: #c08a2e; /* hairlines, rules, borders: decoration, never text */
 	--gold-soft: #c08a2e55;
+	/* Gold as *text* needs 4.5:1, which --gold (2.76:1 on linen) cannot reach. Rubrics,
+	 * drop caps, verse numbers and gold links use this darker cousin; hairlines and fills
+	 * keep --gold, where contrast does not apply. Same hue, so they read as one colour. */
+	--gold-text: #8a6014; /* 5.07:1 on linen, 5.35:1 on paper */
 	--paper: #fbfaf7; /* raised surfaces on linen */
+	--field-border: #8b8798; /* 3.34:1 on paper: a field's edge must be perceivable */
+	/* Structural rules (the header rule, .hairline, the pray card's inner rule). Built from
+	 * --gold-text rather than --gold: gold over linen tops out around 2:1 even at full
+	 * opacity, so a --gold-soft hairline measured 1.36:1 and was, in practice, not there. */
+	--rule: color-mix(in srgb, var(--gold-text) 50%, transparent);
 	--danger: #a64b3c;
+	--affirm: #3e6b4f;
+	/* How much of a tag's own colour survives the mix with the theme ink in .chip. Lower in
+	 * dark, where the tags have to travel further to clear 4.5:1 against the chip's own fill. */
+	--tag-weight: 50%;
 	--display: 'Fraunces Variable', Georgia, serif;
 	--ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--radius: 6px;
@@ -25,6 +38,15 @@
 		--paper: #262c4a;
 		--gold: #d4a049;
 		--gold-soft: #d4a04955;
+		/* the brighter gold already clears 4.5:1 on both dark grounds, so text and
+		 * hairline share one value here; only the light theme needs them to differ */
+		--gold-text: #d4a049;
+		--field-border: #6f7599;
+		/* clay and pine lifted until they clear 4.5:1 on --paper; the unlifted
+		 * light-theme values measure 2.40:1 and 2.22:1 here, i.e. illegible */
+		--danger: #d98b78;
+		--affirm: #84b896;
+		--tag-weight: 40%;
 		--shadow: 0 1px 3px #00000033, 0 4px 16px #00000026;
 	}
 }
@@ -40,6 +62,11 @@
 	--paper: #262c4a;
 	--gold: #d4a049;
 	--gold-soft: #d4a04955;
+	--gold-text: #d4a049;
+	--field-border: #6f7599;
+	--danger: #d98b78;
+	--affirm: #84b896;
+	--tag-weight: 40%;
 	--shadow: 0 1px 3px #00000033, 0 4px 16px #00000026;
 }
 
@@ -50,7 +77,14 @@
 	--linen-deep: #edeae0;
 	--gold: #c08a2e;
 	--gold-soft: #c08a2e55;
+	--gold-text: #8a6014;
 	--paper: #fbfaf7;
+	--field-border: #8b8798;
+	--danger: #a64b3c;
+	--affirm: #3e6b4f;
+	/* must be restated here: a person on a dark OS who forces light would otherwise keep
+	 * the dark block's 40% */
+	--tag-weight: 50%;
 	--shadow: 0 1px 3px #23294614, 0 4px 16px #2329460d;
 }
 
@@ -88,13 +122,13 @@ a {
 	font-weight: 600;
 	letter-spacing: 0.14em;
 	text-transform: uppercase;
-	color: var(--gold);
+	color: var(--gold-text);
 	margin: 0 0 0.4rem;
 }
 
 .hairline {
 	border: 0;
-	border-top: 1px solid var(--gold-soft);
+	border-top: 1px solid var(--rule);
 	margin: 1.25rem 0;
 }
 
@@ -118,16 +152,20 @@ select {
 	font: inherit;
 	color: var(--ink);
 	background: var(--paper);
-	border: 1px solid var(--linen-deep);
+	border: 1px solid var(--field-border);
 	border-radius: var(--radius);
 }
 
+/* summary belongs here as much as button does: three disclosures (row actions, the colour
+ * picker, the lectionary sections) are the only way to reach some controls, and without this
+ * they fell back to whatever ring the UA happens to draw. */
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
 button:focus-visible,
+summary:focus-visible,
 a:focus-visible {
-	outline: 2px solid var(--gold);
+	outline: 2px solid var(--gold-text);
 	outline-offset: 1px;
 }
 
@@ -136,10 +174,27 @@ textarea {
 	min-height: 5rem;
 }
 
+/* Every checkbox and radio in the app was drawing itself in the UA accent, which on this
+ * platform is a saturated blue: the one high-chroma colour in a deliberately low-chroma
+ * palette, on the control a person taps most. The volume slider already set this and nothing
+ * else did. Deep gold rather than --gold: a checked box is filled and its tick has to read. */
+input[type='checkbox'],
+input[type='radio'] {
+	accent-color: var(--gold-text);
+}
+
+/* 44px minimum, and the label keeps its own size: the height comes from the hit area, not
+ * from inflating the type. Without the min-height this rule computed to 38.72px, which made
+ * DESIGN.md's own 44x44 line untrue for every button in the app. */
 button {
 	font: inherit;
 	font-size: 0.9rem;
 	font-weight: 550;
+	min-height: 2.75rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
 	padding: 0.45rem 0.9rem;
 	border-radius: var(--radius);
 	border: 1px solid transparent;
@@ -172,13 +227,19 @@ button {
 .quiet {
 	background: transparent;
 	color: var(--ink-soft);
-	border-color: var(--linen-deep);
+	/* --linen-deep measured 1.09:1 here, so the app's whole secondary tier had no
+	 * perceivable edge and read as disabled next to a filled primary */
+	border-color: var(--field-border);
 }
 
+/* The edge is --gold-text, not --gold-soft. The 18% fill measures 1.19:1 against paper, so
+ * the border is the only thing that makes this a control at all, and --gold-soft managed
+ * 1.38:1 there: the same 1.36:1 nothing that was rejected for hairlines, doing a harder job.
+ * --gold-text is the one gold that clears 3:1 (5.35:1 light, 5.79:1 dark). */
 .gold {
 	background: color-mix(in srgb, var(--gold) 18%, transparent);
 	color: var(--ink);
-	border-color: var(--gold-soft);
+	border-color: var(--gold-text);
 }
 
 button.danger {
@@ -192,11 +253,19 @@ button:disabled {
 	cursor: default;
 }
 
+/* Borderless, but still a 44px target: the mark stays 16px SVG or a small label, and the
+ * padding does the reaching. This was 23.2px, the smallest interactive thing in the app. */
 .icon {
 	background: transparent;
 	color: var(--ink-soft);
 	border: none;
-	padding: 0.25rem 0.45rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.35rem;
+	min-height: 2.75rem;
+	min-width: 2.75rem;
+	padding: 0.25rem 0.5rem;
 	font-size: 0.95rem;
 	line-height: 1;
 	text-decoration: none;
@@ -210,8 +279,14 @@ button:disabled {
 	padding: 1rem 1.15rem;
 }
 
-/* Tag chips */
+/* Tag chips. The stored --tag hex is never painted directly: the ten palette colours span
+ * 3.10:1 to 7.43:1 on paper, so half of them fail as text on one ground or the other. The
+ * mix with the theme ink fixes that, and the weight is per-theme (--tag-weight) because the
+ * pair that matters is the label against this chip's own 10% fill, not against the bare card:
+ * measured that way, a flat 50% left plum at 4.15:1 and violet at 4.24:1 in dark. At 50/40
+ * the worst of the ten is 4.81:1 in dark and 5.31:1 in light. */
 .chip {
+	--tag-ink: color-mix(in srgb, var(--tag, var(--ink-soft)) var(--tag-weight), var(--ink));
 	display: inline-flex;
 	align-items: center;
 	gap: 0.35em;
@@ -219,9 +294,9 @@ button:disabled {
 	font-weight: 550;
 	padding: 0.1rem 0.55rem;
 	border-radius: 999px;
-	color: var(--tag, var(--ink-soft));
-	border: 1px solid color-mix(in srgb, var(--tag, var(--ink-soft)) 45%, transparent);
-	background: color-mix(in srgb, var(--tag, var(--ink-soft)) 10%, transparent);
+	color: var(--tag-ink);
+	border: 1px solid color-mix(in srgb, var(--tag-ink) 45%, transparent);
+	background: color-mix(in srgb, var(--tag-ink) 10%, transparent);
 }
 
 .error {
@@ -233,6 +308,20 @@ button:disabled {
 .muted {
 	color: var(--ink-soft);
 	font-size: 0.9rem;
+}
+
+/* One definition, in the token layer. It was copied into two route files, which is how a
+ * utility ends up with two slightly different clip rules and one of them stops working. */
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

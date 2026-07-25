@@ -27,7 +27,10 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
-		<meta name="theme-color" content="#232946" />
+		<!-- one per scheme: a single twilight value left the browser chrome dark while the
+		     app itself was linen -->
+		<meta name="theme-color" content="#f6f4ee" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#1b2035" media="(prefers-color-scheme: dark)" />
 		<link rel="manifest" href="/manifest.webmanifest" />
 		<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
 		<link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png" />

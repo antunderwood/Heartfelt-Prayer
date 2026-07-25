@@ -38,8 +38,9 @@
 <div class="centred">
 	{#if !phrase}
 		<form class="card panel" onsubmit={handleSubmit}>
-			<p class="rubric">Create account</p>
-			<h1 class="wordmark">Heartfelt</h1>
+			<!-- rubric = where you are, headline = what to do, as on the locked screen -->
+			<p class="rubric">Heartfelt</p>
+			<h1>Create account</h1>
 			<p class="muted">
 				Your prayers are encrypted on your device before they are stored. Nobody else, including
 				whoever runs this app, can read them.
@@ -47,14 +48,30 @@
 			<label for="email">Email</label>
 			<input id="email" type="email" bind:value={email} autocomplete="email" required />
 			<label for="password">Password</label>
-			<input id="password" type="password" bind:value={password} autocomplete="new-password" required />
+			<input
+				id="password"
+				type="password"
+				bind:value={password}
+				autocomplete="new-password"
+				required
+				aria-invalid={!!error}
+				aria-describedby={error ? 'signup-error' : undefined}
+			/>
 			<label for="confirm">Confirm password</label>
-			<input id="confirm" type="password" bind:value={confirm} autocomplete="new-password" required />
+			<input
+				id="confirm"
+				type="password"
+				bind:value={confirm}
+				autocomplete="new-password"
+				required
+				aria-invalid={!!error}
+				aria-describedby={error ? 'signup-error' : undefined}
+			/>
 			<label class="check">
 				<input type="checkbox" bind:checked={keepUnlocked} />
 				Keep me unlocked on this device
 			</label>
-			{#if error}<p class="error">{error}</p>{/if}
+			{#if error}<p id="signup-error" class="error" role="alert">{error}</p>{/if}
 			<div class="actions">
 				<button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
 				<a href="/login">I already have an account</a>
@@ -101,16 +118,17 @@
 		padding: 1.5rem;
 	}
 
-	.wordmark {
-		font-family: var(--display);
-		font-style: italic;
-		font-weight: 620;
+	/* both views: the phrase screen's headline had no declared size either */
+	h1 {
+		font-size: 1.6rem;
 	}
 
 	.check {
 		display: flex;
 		gap: 0.5rem;
 		align-items: baseline;
+		/* 44px: on this page the checkbox gates the only route past the recovery phrase */
+		min-height: 2.75rem;
 		margin-top: 1rem;
 		font-weight: 500;
 		color: var(--ink);
@@ -120,14 +138,20 @@
 		width: auto;
 	}
 
+	/* this row wraps even at 390px ("Create account" plus "I already have an account" needs
+	 * more than the card's 310px), which is why it must be allowed to */
 	.actions {
 		margin-top: 1.25rem;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 1rem;
 	}
 
 	.actions a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
 		font-size: 0.85rem;
 		color: var(--ink-soft);
 	}
@@ -136,7 +160,7 @@
 		columns: 3;
 		gap: 1.5rem;
 		font-family: var(--display);
-		font-size: 1.1rem;
+		font-size: 1.05rem;
 		padding-left: 1.5rem;
 		margin: 1rem 0;
 	}

@@ -27,17 +27,36 @@
 
 <div class="centred">
 	<form class="card panel" onsubmit={handleSubmit}>
-		<p class="rubric">Sign in</p>
-		<h1 class="wordmark">Heartfelt</h1>
+		<!-- The rubric says where you are; the headline says what to do. This was the other way
+		     round, and .wordmark set no font-size, so the brand name rendered at the UA default
+		     2em: the largest type in the app, on the page with the least to say. -->
+		<p class="rubric">Heartfelt</p>
+		<h1>Sign in</h1>
 		<label for="email">Email</label>
-		<input id="email" type="email" bind:value={email} autocomplete="email" required />
+		<input
+			id="email"
+			type="email"
+			bind:value={email}
+			autocomplete="email"
+			required
+			aria-invalid={!!error}
+			aria-describedby={error ? 'login-error' : undefined}
+		/>
 		<label for="password">Password</label>
-		<input id="password" type="password" bind:value={password} autocomplete="current-password" required />
+		<input
+			id="password"
+			type="password"
+			bind:value={password}
+			autocomplete="current-password"
+			required
+			aria-invalid={!!error}
+			aria-describedby={error ? 'login-error' : undefined}
+		/>
 		<label class="check">
 			<input type="checkbox" bind:checked={keepUnlocked} />
 			Keep me unlocked on this device
 		</label>
-		{#if error}<p class="error">{error}</p>{/if}
+		{#if error}<p id="login-error" class="error" role="alert">{error}</p>{/if}
 		<div class="actions">
 			<button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
 			<span>
@@ -60,16 +79,17 @@
 		padding: 1.5rem;
 	}
 
-	.wordmark {
-		font-family: var(--display);
-		font-style: italic;
-		font-weight: 620;
+	h1 {
+		font-size: 1.6rem;
 	}
 
 	.check {
 		display: flex;
 		gap: 0.5rem;
 		align-items: baseline;
+		/* 44px, as in Settings. This is the same control deciding the same thing (whether
+		 * the prayers need a password), and it was 24.8px on this page. */
+		min-height: 2.75rem;
 		margin-top: 1rem;
 		font-weight: 500;
 		color: var(--ink);
@@ -79,16 +99,30 @@
 		width: auto;
 	}
 
+	/* Measured, not assumed: at 320px this row needs 306px for the button, the gap and both
+	 * links, inside a 240px card. It wraps to two lines there and stays on one at 390px and
+	 * above. Without the wrap the links spilled past the card's padding on the narrowest
+	 * phones. */
 	.actions {
 		margin-top: 1.25rem;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 1rem;
 	}
 
-	.actions span,
+	/* the span stays a plain inline box: as a flex container it swallowed the spaces around
+	 * its " · " separator, so the two links ran together */
+	.actions span {
+		font-size: 0.85rem;
+		color: var(--ink-soft);
+	}
+
 	.actions a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
 		font-size: 0.85rem;
 		color: var(--ink-soft);
 	}

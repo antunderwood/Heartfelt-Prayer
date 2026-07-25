@@ -3,7 +3,8 @@
 	import { fly } from 'svelte/transition';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { offline, prayers, sets, tags, updatePrayer, type Prayer } from '$lib/stores';
+	import AnsweredPanel from '$lib/AnsweredPanel.svelte';
+	import { dataLoaded, prayers, sets, tags, updatePrayer, type Prayer } from '$lib/stores';
 
 	/* Quiet instrumental tracks bundled in static/music/, hand-picked from Pixabay
 	 * (Pixabay Content Licence: free to use, no attribution required). */
@@ -24,7 +25,33 @@
 	let audio = $state<HTMLAudioElement>();
 
 	$effect(() => localStorage.setItem('musicTrack', trackFile));
-	$effect(() => localStorage.setItem('musicVolume', String(volume)));
+	// not while fading out: the fade drives audio.volume, which is bound to `volume`, and the
+	// remembered setting should be the one the person chose, not the tail of a fade
+	$effect(() => {
+		if (!fading) localStorage.setItem('musicVolume', String(volume));
+	});
+
+	/* A session's music should end with it, rather than carrying on under the picker or the
+	 * page a person has moved to. Fading rather than cutting, since the whole surface is
+	 * built to be unhurried. */
+	let fading = $state(false);
+	function fadeOutMusic() {
+		if (!audio || audio.paused || fading) return;
+		fading = true;
+		const chosen = volume;
+		const step = chosen / 20;
+		const timer = setInterval(() => {
+			if (!audio) return clearInterval(timer);
+			if (audio.volume - step <= 0.01) {
+				clearInterval(timer);
+				audio.pause();
+				audio.volume = chosen; // restore, so the next session starts where they left it
+				fading = false;
+			} else {
+				audio.volume -= step;
+			}
+		}, 60);
+	}
 
 	async function trackChanged() {
 		if (!playing) return;
@@ -65,6 +92,74 @@
 	let answering = $state(false);
 	let note = $state('');
 	let answeredDate = $state(new Date().toISOString().slice(0, 10));
+	/* Set once a prayer has been marked answered, and held until the person chooses to move
+	 * on. Without it the answer is acknowledged by a 250ms slide to the next card, which is
+	 * indistinguishable from pressing Next: the rarest event in the app given the same
+	 * response as the most routine one. */
+	let acknowledged = $state<{ title: string; note: string; date: string } | null>(null);
+
+	/* Where you are in a session is per-tab, not per-device: backgrounding the PWA, taking a
+	 * call or a reload used to silently restart a 20-prayer session at the first card. */
+	const SESSION_KEY = 'praySession';
+
+	interface SavedSession {
+		key: string;
+		order: string[];
+		idx: number;
+		answering: boolean;
+		note: string;
+		answeredDate: string;
+		acknowledged: { title: string; note: string; date: string } | null;
+	}
+
+	function saveSession() {
+		if (builtFor === null) return;
+		const saved: SavedSession = {
+			key: builtFor,
+			order,
+			idx,
+			answering,
+			note,
+			answeredDate,
+			acknowledged
+		};
+		sessionStorage.setItem(SESSION_KEY, JSON.stringify(saved));
+	}
+
+	/* The half-written answer travels with the session. Only order and idx used to be saved,
+	 * so a person could type two paragraphs about how a prayer was answered, take a call, and
+	 * come back to an empty textarea: the most considered moment in the app, lost to an
+	 * interruption the app already knew how to survive. */
+	$effect(() => {
+		void note;
+		void answering;
+		void answeredDate;
+		void acknowledged;
+		saveSession();
+	});
+
+	function restoreSession(key: string): Omit<SavedSession, 'key'> | null {
+		try {
+			const raw = sessionStorage.getItem(SESSION_KEY);
+			if (!raw) return null;
+			const saved = JSON.parse(raw) as SavedSession;
+			if (saved.key !== key || !Array.isArray(saved.order)) return null;
+			// drop anything deleted since, but keep answered prayers in place: a session's
+			// order is fixed once built, exactly as it is when no reload happens
+			const kept = saved.order.filter((id) => $prayers.some((p) => p.id === id));
+			if (kept.length === 0) return null;
+			return {
+				order: kept,
+				idx: Math.min(Math.max(saved.idx, 0), kept.length),
+				answering: saved.answering ?? false,
+				note: saved.note ?? '',
+				answeredDate: saved.answeredDate ?? new Date().toISOString().slice(0, 10),
+				acknowledged: saved.acknowledged ?? null
+			};
+		} catch {
+			return null; // unparseable or storage blocked: just start the session fresh
+		}
+	}
 
 	function shuffle<T>(arr: T[]): T[] {
 		// ponytail: Math.random Fisher-Yates; devotional shuffle, not cryptography
@@ -78,8 +173,25 @@
 
 	$effect(() => {
 		const key = page.url.search;
+		/* Waiting on the load, not on a non-empty result. The old guard also returned when
+		 * `all` was empty, which left builtFor null, which made `finished` false, which meant
+		 * a person with no prayers who tapped "In order" fell through every branch to
+		 * "Gathering your prayers…" and stayed there for good, with the empty panel written
+		 * for exactly that case sitting unreachable below. */
+		if (!$dataLoaded) return;
 		const all = $prayers.filter((p) => !p.archived && p.answeredAt === null);
-		if (builtFor === key || all.length === 0) return;
+		if (builtFor === key) return;
+		const resumed = restoreSession(key);
+		if (resumed) {
+			order = resumed.order;
+			idx = resumed.idx;
+			answering = resumed.answering;
+			note = resumed.note;
+			answeredDate = resumed.answeredDate;
+			acknowledged = resumed.acknowledged;
+			builtFor = key;
+			return;
+		}
 		const params = page.url.searchParams;
 		const setId = params.get('set');
 		const tagId = params.get('tag');
@@ -96,6 +208,7 @@
 		order = ids;
 		idx = 0;
 		builtFor = key;
+		saveSession();
 	});
 
 	const inSession = $derived(
@@ -103,6 +216,10 @@
 	);
 	const current = $derived(order[idx] ? $prayers.find((p) => p.id === order[idx]) : undefined);
 	const finished = $derived(inSession && builtFor !== null && (order.length === 0 || idx >= order.length));
+
+	$effect(() => {
+		if (finished) fadeOutMusic();
+	});
 
 	// what the session title should read: "All prayers", a set's name, or a tag's name
 	const sessionLabel = $derived.by(() => {
@@ -127,11 +244,13 @@
 	function next() {
 		if (idx < order.length) idx += 1;
 		answering = false;
+		saveSession();
 	}
 
 	function prev() {
 		if (idx > 0) idx -= 1;
 		answering = false;
+		saveSession();
 	}
 
 	function startAnswer() {
@@ -146,26 +265,53 @@
 			answeredAt: new Date(answeredDate + 'T12:00:00').getTime()
 		});
 		answering = false;
+		acknowledged = { title: p.content.title, note: note.trim(), date: answeredDate };
+	}
+
+	function continueAfterAnswer() {
+		acknowledged = null;
 		next();
 	}
 
+	/* Arrows only, and only when the focus is on the page itself. Bound on window this used to
+	 * fire while the focus sat on a control: Space on "Mark as answered" ran next() on keydown
+	 * and then the button's own click on keyup, so the note was written about one prayer and
+	 * committed to the following one. Arrows inside the music select and volume slider moved
+	 * the session too. */
 	function onKey(e: KeyboardEvent) {
-		if (!inSession || answering) return;
-		if (e.key === 'ArrowRight' || e.key === ' ') next();
-		if (e.key === 'ArrowLeft') prev();
+		if (!inSession || answering || acknowledged) return;
+		if ((e.target as HTMLElement | null)?.closest('button, select, input, textarea, a')) return;
+		if (e.key === 'ArrowRight') {
+			e.preventDefault();
+			next();
+		}
+		if (e.key === 'ArrowLeft') {
+			e.preventDefault();
+			prev();
+		}
 	}
 
-	// simple horizontal swipe
+	/* Horizontal swipe, guarded: touch-action lets the page scroll vertically but the pointer
+	 * events still fire, so an unguarded 40px horizontal delta meant a one-handed scroll that
+	 * drifted sideways skipped a prayer mid-sentence. A swipe now has to be mostly sideways,
+	 * and quick. */
 	let touchX: number | null = null;
+	let touchY = 0;
+	let touchAt = 0;
 	function pointerDown(e: PointerEvent) {
 		touchX = e.clientX;
+		touchY = e.clientY;
+		touchAt = e.timeStamp;
 	}
 	function pointerUp(e: PointerEvent) {
 		if (touchX === null || answering) return;
 		const dx = e.clientX - touchX;
-		if (dx < -40) next();
-		if (dx > 40) prev();
+		const dy = e.clientY - touchY;
 		touchX = null;
+		if (e.timeStamp - touchAt > 600) return; // a slow drag is not a swipe
+		if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2) return;
+		if (dx < 0) next();
+		else prev();
 	}
 
 	function tagOf(id: string) {
@@ -180,62 +326,92 @@
 	<p class="rubric">Pray now</p>
 	<h1>How would you like to pray?</h1>
 
-	<section class="picker-group">
-		<p class="rubric">Everything</p>
-		<div class="card choice">
-			<h3>All prayers</h3>
-			<p class="muted">{activeCount} {activeCount === 1 ? 'prayer' : 'prayers'}</p>
+	{#if $dataLoaded && activeCount === 0}
+		<!-- the picker used to offer "All prayers · 0 prayers" with both buttons live, which
+		     walked a first-timer into a session that could never start -->
+		<div class="card empty">
+			<p class="muted">Nothing is waiting to be prayed through yet.</p>
 			<div class="btns">
-				<button onclick={() => startSession('/pray?all=1')}>In order</button>
-				<button class="gold" onclick={() => startSession('/pray?all=1&shuffle=1')}>🎲 Shuffled</button>
+				<button onclick={() => goto('/prayers?add=1')}>Add a prayer</button>
 			</div>
 		</div>
-	</section>
-
-	{#if $sets.length > 0}
+	{:else}
 		<section class="picker-group">
-			<p class="rubric">By set</p>
-			<div class="choices">
-				{#each $sets as s (s.id)}
-					<div class="card choice">
-						<h3>{s.name}</h3>
-						<p class="muted">{s.prayerIds.length} {s.prayerIds.length === 1 ? 'prayer' : 'prayers'}</p>
-						<div class="btns">
-							<button onclick={() => startSession(`/pray?set=${s.id}`)}>In order</button>
-							<button class="gold" onclick={() => startSession(`/pray?set=${s.id}&shuffle=1`)}>🎲 Shuffled</button>
-						</div>
-					</div>
-				{/each}
+			<p class="rubric">Everything</p>
+			<div class="card choice">
+				<h2>All prayers</h2>
+				<p class="muted">{activeCount} {activeCount === 1 ? 'prayer' : 'prayers'}</p>
+				<div class="btns">
+					<button onclick={() => startSession('/pray?all=1')}>In order</button>
+					<button class="gold" onclick={() => startSession('/pray?all=1&shuffle=1')}>Shuffled</button>
+				</div>
 			</div>
 		</section>
-	{/if}
 
-	{#if tagsWithPrayers.length > 0}
-		<section class="picker-group">
-			<p class="rubric">By tag</p>
-			<div class="choices">
-				{#each tagsWithPrayers as { tag, count } (tag.id)}
-					<div class="card choice">
-						<h3><span class="chip" style="--tag: {tag.color}">{tag.name}</span></h3>
-						<p class="muted">{count} {count === 1 ? 'prayer' : 'prayers'}</p>
-						<div class="btns">
-							<button onclick={() => startSession(`/pray?tag=${tag.id}`)}>In order</button>
-							<button class="gold" onclick={() => startSession(`/pray?tag=${tag.id}&shuffle=1`)}>🎲 Shuffled</button>
+		{#if $sets.length > 0}
+			<section class="picker-group">
+				<p class="rubric">By set</p>
+				<div class="choices">
+					{#each $sets as s (s.id)}
+						<div class="card choice">
+							<h2>{s.name}</h2>
+							<p class="muted">{s.prayerIds.length} {s.prayerIds.length === 1 ? 'prayer' : 'prayers'}</p>
+							<div class="btns">
+								<button onclick={() => startSession(`/pray?set=${s.id}`)}>In order</button>
+								<button class="gold" onclick={() => startSession(`/pray?set=${s.id}&shuffle=1`)}>Shuffled</button>
+							</div>
 						</div>
-					</div>
-				{/each}
-			</div>
-		</section>
+					{/each}
+				</div>
+			</section>
+		{/if}
+
+		{#if tagsWithPrayers.length > 0}
+			<section class="picker-group">
+				<p class="rubric">By tag</p>
+				<div class="choices">
+					{#each tagsWithPrayers as { tag, count } (tag.id)}
+						<div class="card choice">
+							<h2><span class="chip" style="--tag: {tag.color}">{tag.name}</span></h2>
+							<p class="muted">{count} {count === 1 ? 'prayer' : 'prayers'}</p>
+							<div class="btns">
+								<button onclick={() => startSession(`/pray?tag=${tag.id}`)}>In order</button>
+								<button class="gold" onclick={() => startSession(`/pray?tag=${tag.id}&shuffle=1`)}>Shuffled</button>
+							</div>
+						</div>
+					{/each}
+				</div>
+			</section>
+		{/if}
 	{/if}
+{:else if acknowledged}
+	<AnsweredPanel
+		title={acknowledged.title}
+		note={acknowledged.note}
+		date={acknowledged.date}
+		onContinue={continueAfterAnswer}
+	/>
 {:else if finished}
 	<div class="session">
 		<div class="pray-card amen">
-			<p class="rubric-light">{order.length === 0 ? sessionLabel : `Amen · ${sessionLabel}`}</p>
-			<h2>{order.length === 0 ? 'Nothing to pray through here yet.' : 'You have prayed through them all.'}</h2>
-			<div class="btns">
-				<button class="on-dark" onclick={() => goto('/pray')}>Choose again</button>
-				<button class="on-dark quiet-dark" onclick={() => goto('/')}>Done</button>
-			</div>
+			{#if order.length === 0}
+				<p class="rubric-light">{sessionLabel}</p>
+				<h1>Nothing to pray through here yet.</h1>
+				<div class="btns">
+					<!-- the old version offered only "Choose again" and "Done", so a first-timer
+					     with no prayers was walked into a dead end with no way out of it -->
+					<a class="on-dark link-btn" href="/prayers?add=1">Add a prayer</a>
+					<button class="on-dark quiet-dark" onclick={() => goto('/pray')}>Choose again</button>
+				</div>
+			{:else}
+				<p class="rubric-light">Amen · {sessionLabel}</p>
+				<h1>You have prayed through them all.</h1>
+				<div class="btns">
+					<!-- leaving is the primary act here: this app does not push you back into a picker -->
+					<button class="on-dark" onclick={() => goto('/')}>Done</button>
+					<button class="on-dark quiet-dark" onclick={() => goto('/pray')}>Choose again</button>
+				</div>
+			{/if}
 		</div>
 	</div>
 {:else if current}
@@ -246,49 +422,65 @@
 		onpointerdown={pointerDown}
 		onpointerup={pointerUp}
 	>
-		{#key current.id}
-			<div class="pray-card" in:fly={{ x: 40, duration: 250 }}>
+		<div class="pray-card">
+			<!-- The keyed block used to wrap the whole card, controls included, so advancing
+			     destroyed and rebuilt the buttons and threw keyboard focus back to the top of
+			     the page on every prayer. It now wraps only the prayer itself, which is all the
+			     fly transition was ever for. The region around it is stable, so it can also be
+			     the live region that announces each new prayer. -->
+			<div class="prayer-region" aria-live="polite">
 				<p class="rubric-light">{sessionLabel} · {idx + 1} of {order.length}</p>
-				<h2>{current.content.title}</h2>
-				{#if current.content.body}<p class="body">{current.content.body}</p>{/if}
-				{#if current.tagIds.length > 0}
-					<div class="chips">
-						{#each current.tagIds as tid (tid)}
-							{#if tagOf(tid)}<span class="chip-dark">{tagOf(tid)!.name}</span>{/if}
-						{/each}
+				{#key current.id}
+					<div class="prayer-text" in:fly={{ x: 40, duration: 250 }}>
+						<h1>{current.content.title}</h1>
+						{#if current.content.body}<p class="body">{current.content.body}</p>{/if}
+						{#if current.tagIds.length > 0}
+							<div class="chips">
+								{#each current.tagIds as tid (tid)}
+									{#if tagOf(tid)}<span class="chip-dark">{tagOf(tid)!.name}</span>{/if}
+								{/each}
+							</div>
+						{/if}
 					</div>
-				{/if}
-				<hr class="gold-rule" />
-				{#if answering}
-					<div class="answer-form">
-						<label class="on-dark-label" for="a-note">How was it answered? (optional)</label>
-						<textarea id="a-note" bind:value={note} maxlength="2000"></textarea>
-						<label class="on-dark-label" for="a-date">When</label>
-						<input id="a-date" type="date" bind:value={answeredDate} />
-						<div class="btns">
-							<button class="on-dark" onclick={() => current && confirmAnswer(current)}>Mark answered</button>
-							<button class="on-dark quiet-dark" onclick={() => (answering = false)}>Cancel</button>
-						</div>
-					</div>
-				{:else}
-					<div class="controls">
-						<button class="on-dark answered-btn full-width" onclick={startAnswer} disabled={$offline}>
-							Mark as answered
-						</button>
-						<div class="nav-row">
-							<button class="on-dark quiet-dark" onclick={prev} disabled={idx === 0}>Previous</button>
-							<button class="on-dark" onclick={next}>{idx === order.length - 1 ? 'Finish' : 'Next'}</button>
-						</div>
-					</div>
-				{/if}
+				{/key}
 			</div>
-		{/key}
+			<hr class="gold-rule" />
+			{#if answering}
+				<div class="answer-form">
+					<label class="on-dark-label" for="a-note">How was it answered? (optional)</label>
+					<textarea id="a-note" bind:value={note} maxlength="2000"></textarea>
+					<label class="on-dark-label" for="a-date">When</label>
+					<input id="a-date" type="date" bind:value={answeredDate} />
+					<div class="btns">
+						<!-- gold marks the act of committing an answer, and nothing else on this card -->
+						<button class="on-dark answered-btn" onclick={() => current && confirmAnswer(current)}>
+							Mark answered
+						</button>
+						<button class="on-dark quiet-dark" onclick={() => (answering = false)}>Cancel</button>
+					</div>
+				</div>
+			{:else}
+				<div class="controls">
+					<!-- moving through the prayers is what happens on every card, so it leads and
+					     sits nearest the thumb; marking one answered is rare and irreversible, so
+					     it no longer takes the full-width gold fill it used to have -->
+					<div class="nav-row">
+						<button class="on-dark quiet-dark" onclick={prev} disabled={idx === 0}>Previous</button>
+						<button class="on-dark" onclick={next}>{idx === order.length - 1 ? 'Finish' : 'Next'}</button>
+					</div>
+					<button class="on-dark quiet-dark full-width" onclick={startAnswer}>Mark as answered</button>
+				</div>
+			{/if}
+		</div>
 	</div>
 {:else}
 	<p class="muted">Gathering your prayers…</p>
 {/if}
 
-<section class="music" aria-label="Prayer music">
+<!-- Only while actually praying: the player used to render on the picker (a chooser, not
+     prayer) and under the Amen panel, so a session ended with a volume slider beneath it. -->
+{#if inSession && !finished && !acknowledged}
+	<section class="music" aria-label="Prayer music">
 	<div class="music-row">
 		<!-- inline SVG rather than ▶/⏸ text: Android renders those as coloured
 		     emoji, ignoring CSS colour entirely -->
@@ -312,11 +504,20 @@
 		</select>
 		<input type="range" min="0" max="1" step="0.05" bind:value={volume} aria-label="Music volume" />
 	</div>
-	{#if duration > 0}
-		<progress class="track-progress" value={currentTime} max={duration} aria-label="Track position"
-		></progress>
-	{/if}
-</section>
+		{#if duration > 0}
+			<progress
+				class="track-progress"
+				value={currentTime}
+				max={duration}
+				aria-label="Track position"
+				aria-valuetext="{Math.round(currentTime)} of {Math.round(duration)} seconds"
+			></progress>
+		{/if}
+	</section>
+{/if}
+
+<!-- kept mounted outside the block above so moving between prayers never tears down
+     playback mid-session; the session's end fades it out instead -->
 <audio
 	bind:this={audio}
 	src="/music/{trackFile}"
@@ -330,8 +531,10 @@
 ></audio>
 
 <style>
+	/* the declared headline step: DESIGN.md names this very question as its example and the
+	 * page was setting it one step smaller */
 	h1 {
-		font-size: 1.5rem;
+		font-size: 1.6rem;
 	}
 
 	.picker-group {
@@ -348,11 +551,12 @@
 		margin-top: 0.5rem;
 	}
 
-	.choice h3 .chip {
+	.choice h2 .chip {
 		font-size: 0.9rem;
 	}
 
-	.choice h3 {
+	.choice h2 {
+		font-size: 1.15rem;
 		margin-bottom: 0.1rem;
 	}
 
@@ -380,7 +584,9 @@
 		--twilight-linen: #f6f4ee;
 		--twilight-gold: #d4a049;
 		--twilight-linen-soft: #f6f4eecc;
-		--twilight-linen-border: #f6f4ee44;
+		/* 40% not 27%: an outlined button's edge is the only thing identifying it, and at
+		 * 27% it measured 2.29:1 against this ground, under the 3:1 a control border needs */
+		--twilight-linen-border: #f6f4ee66;
 		--twilight-gold-border: #d4a04966;
 		--twilight-shadow: #23294640;
 
@@ -394,6 +600,29 @@
 		box-shadow: 0 8px 32px var(--twilight-shadow);
 	}
 
+	/* This card keeps its own ground in either theme, so it also keeps its own focus ring:
+	 * the global one resolves to --gold-text, which is the darkened light-theme gold and
+	 * would all but vanish against twilight. The brighter gold measures 6.04:1 here. */
+	.pray-card :global(button:focus-visible),
+	.pray-card :global(a:focus-visible),
+	.pray-card :global(textarea:focus-visible),
+	.pray-card :global(input:focus-visible) {
+		outline: 2px solid var(--twilight-gold);
+		outline-offset: 1px;
+	}
+
+	.prayer-region {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.prayer-text {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+	}
+
 	.rubric-light {
 		font-size: 0.72rem;
 		font-weight: 600;
@@ -403,7 +632,7 @@
 		margin: 0 0 1rem;
 	}
 
-	.pray-card h2 {
+	.pray-card h1 {
 		font-family: var(--display);
 		font-weight: 500;
 		font-size: 1.75rem;
@@ -418,11 +647,31 @@
 		white-space: pre-wrap;
 		margin: 0;
 		flex: 1;
+		/* a long prayer used to grow the card with no ceiling, pushing Previous and Next
+		 * off the bottom of a phone screen; the words scroll, the controls stay put */
+		max-height: 46vh;
+		overflow-y: auto;
+	}
+
+	/* The answered panel lives in $lib/AnsweredPanel.svelte, so that marking a prayer answered
+	 * from the list reaches the same ending this surface does. */
+
+	.link-btn {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
+		font-family: var(--ui);
+		font-size: 0.9rem;
+		font-weight: 550;
+		padding: 0.45rem 0.9rem;
+		border-radius: var(--radius);
+		border: 1px solid transparent;
+		text-decoration: none;
 	}
 
 	.chips {
 		display: flex;
-		gap: 0.4rem;
+		gap: 0.5rem;
 		flex-wrap: wrap;
 		margin-top: 1rem;
 	}
@@ -495,7 +744,7 @@
 		align-items: center;
 	}
 
-	.amen h2 {
+	.amen h1 {
 		font-style: italic;
 	}
 
@@ -526,18 +775,22 @@
 		 * pushed the row past the viewport on phones */
 		min-width: 0;
 		max-width: 11rem;
-		font-size: 0.8rem;
+		font-size: 0.85rem;
+		min-height: 2.75rem;
 		padding: 0.3rem 0.55rem;
 	}
 
 	.music .play {
+		min-width: 2.75rem;
 		padding: 0.4rem 0.55rem;
 		line-height: 0; /* svg-only content: stop line box inflating the button */
 	}
 
+	/* the thumb is the target and the UA sets its size, so the reach comes from the row */
 	.music input[type='range'] {
 		width: 5.5rem;
-		accent-color: var(--gold);
+		height: 2.75rem;
+		accent-color: var(--gold-text);
 	}
 
 	.track-progress {
@@ -558,11 +811,11 @@
 	}
 
 	.track-progress::-webkit-progress-value {
-		background: var(--gold);
+		background: var(--gold-text);
 	}
 
 	.track-progress::-moz-progress-bar {
-		background: var(--gold);
+		background: var(--gold-text);
 	}
 
 	/* On phones, give the slider its own line: a wider track is easier to grab

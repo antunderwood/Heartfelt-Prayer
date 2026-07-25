@@ -96,8 +96,16 @@ export const sets = writable<PrayerSet[]>([]);
 /** Non-sensitive UI prefs (which reading sections to show), synced across devices in
  *  plaintext, unlike everything else here. */
 export const readingPrefs = writable<Record<string, boolean>>({});
-/** false after a failed network fetch; UI switches to read-only messaging */
+/** true when the last request could not reach the server. Set by loadData and by any write
+ *  that had to be queued, cleared on a successful load or flush, and kept honest by the
+ *  online/offline listeners in +layout.svelte. */
 export const offline = writable(false);
+/** How many local changes are waiting for a connection. Drives the offline notice. */
+export const pendingWrites = writable(0);
+/** True once a load has completed, from the server or from the cache. Distinguishes "this
+ *  person has no prayers" from "the prayers have not arrived yet", which the pray session
+ *  needs before it is allowed to conclude that there is nothing to pray through. */
+export const dataLoaded = writable(false);
 
 // ---------- data ----------
 
@@ -176,6 +184,8 @@ export async function loadData(): Promise<void> {
 		const cached = await idbGet<RawData>('data');
 		offline.set(true);
 		if (cached) await decryptAll(cached);
+	} finally {
+		dataLoaded.set(true);
 	}
 }
 
@@ -194,7 +204,8 @@ export async function initAuth(): Promise<void> {
 	if (meta.akRaw) {
 		await setAccountKey(unb64(meta.akRaw));
 		authState.set('unlocked');
-		await loadData();
+		pendingWrites.set((await readQueue()).length);
+		await syncNow(); // push anything left over from a previous offline session first
 	} else {
 		authState.set('locked');
 	}
@@ -268,7 +279,8 @@ export async function unlock(password: string): Promise<void> {
 	await unwrapAccountKey(pw.encKey, meta.wrappedAkPw); // throws on wrong password
 	if (meta.keepUnlocked) await saveAuthMeta({ ...meta, akRaw: b64(getAccountKeyRaw()) });
 	authState.set('unlocked');
-	await loadData();
+	pendingWrites.set((await readQueue()).length);
+	await syncNow();
 }
 
 export async function setKeepUnlocked(keep: boolean): Promise<void> {
@@ -290,6 +302,7 @@ export function lock(): void {
 	prayers.set([]);
 	tags.set([]);
 	sets.set([]);
+	dataLoaded.set(false); // the cleared list is not an empty book
 }
 
 export async function logout(): Promise<void> {
@@ -307,16 +320,86 @@ export async function logout(): Promise<void> {
 	authState.set('anon');
 }
 
-// ---------- prayer mutations (optimistic, resync on failure) ----------
+// ---------- writes (optimistic; queued when there is no connection) ----------
 
-async function mutate(action: () => Promise<unknown>): Promise<void> {
+/* A write that cannot reach the server is held in IndexedDB and replayed on reconnect,
+ * rather than being refused. Marking a prayer answered on a commute is the case that
+ * matters: the app has the whole encrypted book on the device, so declining the write and
+ * disabling the button was never the honest answer.
+ *
+ * ponytail: the queue is replayed in order and the server is the reconciler; there is no
+ * conflict resolution because this is a single-user, single-writer app. If Heartfelt ever
+ * syncs two devices at once, this needs real revisions.
+ *
+ * Known ceiling, deliberate: the cached payload in IndexedDB stays as it was at the last
+ * successful load, so a reload while still offline shows the last synced state rather than
+ * the queued edits. Nothing is lost (the queue outlives the reload and still flushes on
+ * reconnect); the offline read model is just one sync behind until then. Patching the
+ * cache would mean re-encrypting into the raw wire shape on every local write. */
+interface PendingWrite {
+	method: 'POST' | 'PUT' | 'DELETE';
+	path: string;
+	body?: unknown;
+}
+
+async function readQueue(): Promise<PendingWrite[]> {
+	return (await idbGet<PendingWrite[]>('queue')) ?? [];
+}
+
+async function writeQueue(q: PendingWrite[]): Promise<void> {
+	await idbPut('queue', q);
+	pendingWrites.set(q.length);
+}
+
+/** Send a write, or keep it for later if the network is unreachable. A server-side
+ *  rejection is a different thing entirely: resync and surface it to the caller. */
+async function send(method: PendingWrite['method'], path: string, body?: unknown): Promise<void> {
 	try {
-		await action();
+		await api(method, path, body);
+		offline.set(false);
 	} catch (e) {
-		await loadData(); // resync after a failed optimistic update
-		throw e;
+		if (e instanceof ApiError) {
+			await loadData(); // the server said no: undo the optimistic update, let the UI report it
+			throw e;
+		}
+		await writeQueue([...(await readQueue()), { method, path, body }]);
+		offline.set(true);
 	}
 }
+
+/** Replay queued writes oldest first. Stops at the first network failure, keeping the rest
+ *  for the next attempt. Returns true when the queue is empty afterwards. */
+export async function flushQueue(): Promise<boolean> {
+	const queue = await readQueue();
+	if (queue.length === 0) return true;
+	const remaining = [...queue];
+	while (remaining.length > 0) {
+		const write = remaining[0];
+		try {
+			await api(write.method, write.path, write.body);
+			remaining.shift();
+		} catch (e) {
+			if (e instanceof ApiError) {
+				// the server refuses this one for good (already deleted, no longer valid):
+				// drop it and keep going, otherwise one bad write blocks every later one
+				remaining.shift();
+				continue;
+			}
+			await writeQueue(remaining);
+			return false;
+		}
+	}
+	await writeQueue(remaining);
+	return true;
+}
+
+/** Push local changes, then re-read. loadData falls back to the cache and sets `offline`
+ *  itself, so this is also the right call when the connection is still down. */
+export async function syncNow(): Promise<void> {
+	await flushQueue();
+	await loadData();
+}
+
 
 export async function addPrayer(content: PrayerContent, tagIds: string[] = []): Promise<void> {
 	const { wrappedDek, ciphertext } = await encryptContent(content);
@@ -327,7 +410,7 @@ export async function addPrayer(content: PrayerContent, tagIds: string[] = []): 
 		...ps,
 		{ id, content, wrappedDek, position, answeredAt: null, archived: false, createdAt: now, updatedAt: now, tagIds }
 	]);
-	await mutate(() => api('POST', '/api/prayers', { id, wrappedDek, ciphertext, position, tagIds }));
+	await send('POST', '/api/prayers', { id, wrappedDek, ciphertext, position, tagIds });
 }
 
 export async function updatePrayer(
@@ -346,13 +429,13 @@ export async function updatePrayer(
 	prayers.update((ps) =>
 		ps.map((p) => (p.id === id ? { ...p, ...changes, updatedAt: Date.now() } : p))
 	);
-	await mutate(() => api('PUT', `/api/prayers/${id}`, body));
+	await send('PUT', `/api/prayers/${id}`, body);
 }
 
 export async function deletePrayer(id: string): Promise<void> {
 	prayers.update((ps) => ps.filter((p) => p.id !== id));
 	sets.update((ss) => ss.map((s) => ({ ...s, prayerIds: s.prayerIds.filter((pid) => pid !== id) })));
-	await mutate(() => api('DELETE', `/api/prayers/${id}`));
+	await send('DELETE', `/api/prayers/${id}`);
 }
 
 export async function reorderPrayers(orderedIds: string[]): Promise<void> {
@@ -362,7 +445,7 @@ export async function reorderPrayers(orderedIds: string[]): Promise<void> {
 			.map((p) => ({ ...p, position: pos.get(p.id) ?? p.position }))
 			.sort((a, b) => a.position - b.position)
 	);
-	await mutate(() => api('PUT', '/api/prayers/order', { orderedIds }));
+	await send('PUT', '/api/prayers/order', { orderedIds });
 }
 
 // ---------- tag mutations ----------
@@ -371,7 +454,7 @@ export async function addTag(name: string, color: string): Promise<string> {
 	const id = crypto.randomUUID();
 	const nameCt = await encryptName(name);
 	tags.update((ts) => [...ts, { id, name, color }].sort((a, b) => a.name.localeCompare(b.name)));
-	await mutate(() => api('POST', '/api/tags', { id, nameCt, color }));
+	await send('POST', '/api/tags', { id, nameCt, color });
 	return id;
 }
 
@@ -380,13 +463,13 @@ export async function updateTag(id: string, name: string, color: string): Promis
 	tags.update((ts) =>
 		ts.map((t) => (t.id === id ? { ...t, name, color } : t)).sort((a, b) => a.name.localeCompare(b.name))
 	);
-	await mutate(() => api('PUT', `/api/tags/${id}`, { nameCt, color }));
+	await send('PUT', `/api/tags/${id}`, { nameCt, color });
 }
 
 export async function deleteTag(id: string): Promise<void> {
 	tags.update((ts) => ts.filter((t) => t.id !== id));
 	prayers.update((ps) => ps.map((p) => ({ ...p, tagIds: p.tagIds.filter((tid) => tid !== id) })));
-	await mutate(() => api('DELETE', `/api/tags/${id}`));
+	await send('DELETE', `/api/tags/${id}`);
 }
 
 // ---------- set mutations ----------
@@ -396,7 +479,7 @@ export async function addSet(name: string): Promise<string> {
 	const nameCt = await encryptName(name);
 	const position = get(sets).reduce((m, s) => Math.max(m, s.position), -1) + 1;
 	sets.update((ss) => [...ss, { id, name, position, prayerIds: [] }]);
-	await mutate(() => api('POST', '/api/sets', { id, nameCt, position }));
+	await send('POST', '/api/sets', { id, nameCt, position });
 	return id;
 }
 
@@ -408,12 +491,12 @@ export async function updateSet(
 	if (changes.name !== undefined) body.nameCt = await encryptName(changes.name);
 	if (changes.prayerIds !== undefined) body.prayerIds = changes.prayerIds;
 	sets.update((ss) => ss.map((s) => (s.id === id ? { ...s, ...changes } : s)));
-	await mutate(() => api('PUT', `/api/sets/${id}`, body));
+	await send('PUT', `/api/sets/${id}`, body);
 }
 
 export async function deleteSet(id: string): Promise<void> {
 	sets.update((ss) => ss.filter((s) => s.id !== id));
-	await mutate(() => api('DELETE', `/api/sets/${id}`));
+	await send('DELETE', `/api/sets/${id}`);
 }
 
 // ---------- reading preferences ----------
@@ -421,7 +504,7 @@ export async function deleteSet(id: string): Promise<void> {
 export async function setReadingSectionEnabled(type: string, enabled: boolean): Promise<void> {
 	const next = { ...get(readingPrefs), [type]: enabled };
 	readingPrefs.set(next);
-	await mutate(() => api('PUT', '/api/prefs', { readingSections: next }));
+	await send('PUT', '/api/prefs', { readingSections: next });
 }
 
 /** Verse of the day / the fuller lectionary reading / both, on the Today page. */
@@ -432,7 +515,7 @@ export async function setDailyReadingMode(mode: 'verse' | 'full' | 'both'): Prom
 		showLectionary: mode === 'full' || mode === 'both'
 	};
 	readingPrefs.set(next);
-	await mutate(() => api('PUT', '/api/prefs', { readingSections: next }));
+	await send('PUT', '/api/prefs', { readingSections: next });
 }
 
 /** Muted liturgical palette for tag colours. */

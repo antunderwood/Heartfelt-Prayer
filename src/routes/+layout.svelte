@@ -3,7 +3,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { authState, initAuth, lock, offline, unlock } from '$lib/stores';
+	import { authState, initAuth, lock, offline, pendingWrites, syncNow, unlock } from '$lib/stores';
 	import { theme, setTheme, type Theme } from '$lib/theme';
 
 	let { children } = $props();
@@ -11,7 +11,24 @@
 	let unlockError = $state('');
 	let busy = $state(false);
 
-	onMount(initAuth);
+	onMount(() => {
+		initAuth();
+		/* Without these the offline flag was written once, inside the initial load, and never
+		 * again: reconnecting left the app read-only until it was killed and relaunched, and
+		 * losing signal left every control looking live until a write failed. */
+		const goOnline = () => {
+			offline.set(false);
+			syncNow();
+		};
+		const goOffline = () => offline.set(true);
+		window.addEventListener('online', goOnline);
+		window.addEventListener('offline', goOffline);
+		if (!navigator.onLine) offline.set(true);
+		return () => {
+			window.removeEventListener('online', goOnline);
+			window.removeEventListener('offline', goOffline);
+		};
+	});
 
 	const isPublic = $derived(['/login', '/signup', '/recover'].includes(page.url.pathname));
 
@@ -54,16 +71,29 @@
 {:else if $authState === 'locked'}
 	<div class="centred">
 		<form class="card unlock" onsubmit={handleUnlock}>
-			<p class="rubric">Locked</p>
-			<h1 class="wordmark">Heartfelt</h1>
+			<p class="rubric">Heartfelt</p>
+			<h1>Locked</h1>
 			<p class="muted">Enter your password to unlock your prayers on this device.</p>
 			<label for="unlock-pw">Password</label>
-			<input id="unlock-pw" type="password" bind:value={password} autocomplete="current-password" required />
-			{#if unlockError}<p class="error">{unlockError}</p>{/if}
+			<input
+				id="unlock-pw"
+				type="password"
+				bind:value={password}
+				autocomplete="current-password"
+				required
+				aria-invalid={!!unlockError}
+				aria-describedby={unlockError ? 'unlock-error' : undefined}
+			/>
+			{#if unlockError}<p id="unlock-error" class="error" role="alert">{unlockError}</p>{/if}
 			<div class="actions">
 				<button type="submit" disabled={busy}>{busy ? 'Unlocking…' : 'Unlock'}</button>
-				<a href="/login" onclick={() => authState.set('anon')}>Sign in as someone else</a>
+				<!-- someone who has forgotten their own password will not click "sign in as
+				     someone else", which was the only way out of this screen -->
+				<a href="/recover" onclick={() => authState.set('anon')}>Forgotten your password?</a>
 			</div>
+			<p class="muted small">
+				Not your device? <a href="/login" onclick={() => authState.set('anon')}>Sign in as someone else</a>.
+			</p>
 		</form>
 	</div>
 {:else if $authState === 'unlocked'}
@@ -123,7 +153,15 @@
 			</nav>
 		</header>
 		{#if $offline}
-			<p class="offline-note">Offline: showing your saved prayers, read-only.</p>
+			<!-- it is no longer read-only: writes are kept on the device and sent on reconnect -->
+			<p class="offline-note" role="status">
+				{#if $pendingWrites > 0}
+					Offline. {$pendingWrites} {$pendingWrites === 1 ? 'change is' : 'changes are'} saved here and
+					will sync when you are back.
+				{:else}
+					Offline. Your prayers are here, and anything you change will sync when you are back.
+				{/if}
+			</p>
 		{/if}
 		<main>
 			{@render children()}
@@ -145,6 +183,20 @@
 	.unlock {
 		width: min(24rem, 100%);
 		padding: 1.5rem;
+	}
+
+	/* the heading names the state, not the brand: "Locked" is what a person needs to read
+	 * here, and it is what a screen reader should announce as the page heading */
+	.unlock h1 {
+		/* the declared headline step; 1.5rem was a twelfth size that existed here and on the
+		 * pray picker and nowhere else */
+		font-size: 1.6rem;
+		margin-bottom: 0.5rem;
+	}
+
+	.unlock .small {
+		font-size: 0.85rem;
+		margin: 1rem 0 0;
 	}
 
 	.wordmark {
@@ -173,7 +225,11 @@
 		gap: 1rem;
 	}
 
+	/* the way out of a locked screen should not be the smallest thing on it */
 	.actions a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
 		font-size: 0.85rem;
 		color: var(--ink-soft);
 	}
@@ -186,7 +242,7 @@
 
 	header {
 		padding: 0.5rem 0 1rem;
-		border-bottom: 1px solid var(--gold-soft);
+		border-bottom: 1px solid var(--rule);
 		margin-bottom: 1.5rem;
 	}
 
@@ -219,18 +275,21 @@
 	}
 
 	.header-icons a.icon[aria-current='page'] {
-		color: var(--gold);
+		color: var(--gold-text);
 	}
 
+	/* text links, but still the app's primary navigation: the row was ~19px tall */
 	nav a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
 		text-decoration: none;
 		color: var(--ink-soft);
-		padding-bottom: 2px;
 	}
 
 	nav a[aria-current='page'] {
 		color: var(--ink);
-		border-bottom: 2px solid var(--gold);
+		box-shadow: inset 0 -2px 0 var(--gold-text);
 	}
 
 	.offline-note {

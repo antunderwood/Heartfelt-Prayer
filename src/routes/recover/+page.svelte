@@ -41,8 +41,10 @@
 
 <div class="centred">
 	<form class="card panel" onsubmit={handleSubmit}>
-		<p class="rubric">Recover account</p>
-		<h1 class="wordmark">Heartfelt</h1>
+		<!-- someone who has forgotten their password needs the page to say where they are;
+		     it said the brand name at 32px instead -->
+		<p class="rubric">Heartfelt</p>
+		<h1>Recover account</h1>
 		<p class="muted">
 			Enter the twelve-word recovery phrase from when you signed up, and choose a new password.
 			Without the phrase there is no way back in: your prayers are encrypted so that nobody, not
@@ -51,16 +53,40 @@
 		<label for="email">Email</label>
 		<input id="email" type="email" bind:value={email} autocomplete="email" required />
 		<label for="phrase">Recovery phrase</label>
-		<textarea id="phrase" bind:value={phrase} rows="3" placeholder="twelve words separated by spaces" required></textarea>
+		<textarea
+			id="phrase"
+			bind:value={phrase}
+			rows="3"
+			placeholder="twelve words separated by spaces"
+			required
+			aria-invalid={!!error}
+			aria-describedby={error ? 'recover-error' : undefined}
+		></textarea>
 		<label for="new-pw">New password</label>
-		<input id="new-pw" type="password" bind:value={newPw} autocomplete="new-password" required />
+		<input
+			id="new-pw"
+			type="password"
+			bind:value={newPw}
+			autocomplete="new-password"
+			required
+			aria-invalid={!!error}
+			aria-describedby={error ? 'recover-error' : undefined}
+		/>
 		<label for="confirm-pw">Confirm new password</label>
-		<input id="confirm-pw" type="password" bind:value={confirmPw} autocomplete="new-password" required />
+		<input
+			id="confirm-pw"
+			type="password"
+			bind:value={confirmPw}
+			autocomplete="new-password"
+			required
+			aria-invalid={!!error}
+			aria-describedby={error ? 'recover-error' : undefined}
+		/>
 		<label class="check">
 			<input type="checkbox" bind:checked={keepUnlocked} />
 			Keep me unlocked on this device
 		</label>
-		{#if error}<p class="error">{error}</p>{/if}
+		{#if error}<p id="recover-error" class="error" role="alert">{error}</p>{/if}
 		<div class="actions">
 			<button type="submit" disabled={busy}>{busy ? 'Recovering…' : 'Set new password'}</button>
 			<a href="/login">Back to sign in</a>
@@ -81,16 +107,15 @@
 		padding: 1.5rem;
 	}
 
-	.wordmark {
-		font-family: var(--display);
-		font-style: italic;
-		font-weight: 620;
+	h1 {
+		font-size: 1.6rem;
 	}
 
 	.check {
 		display: flex;
 		gap: 0.5rem;
 		align-items: baseline;
+		min-height: 2.75rem;
 		margin-top: 1rem;
 		font-weight: 500;
 		color: var(--ink);
@@ -100,14 +125,19 @@
 		width: auto;
 	}
 
+	/* see login: wraps at 320px so the link cannot spill past the card's padding */
 	.actions {
 		margin-top: 1.25rem;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 1rem;
 	}
 
 	.actions a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
 		font-size: 0.85rem;
 		color: var(--ink-soft);
 	}

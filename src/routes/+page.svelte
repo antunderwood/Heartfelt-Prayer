@@ -184,13 +184,15 @@
 	{#if activePrayers.length === 0}
 		<p class="muted">No prayers yet. Add the first thing on your heart, then return here each day.</p>
 		<div class="btns">
-			<a class="btn" href="/prayers">Add a prayer</a>
+			<!-- ?add=1 opens the form: this used to land on an empty list and leave the
+			     first-timer to find the button themselves -->
+			<a class="btn" href="/prayers?add=1">Add a prayer</a>
 		</div>
 	{:else}
 		<p class="muted">{activePrayers.length} {activePrayers.length === 1 ? 'prayer' : 'prayers'} waiting.</p>
 		<div class="btns">
 			<a class="btn" href="/pray?all=1">Pray now</a>
-			<a class="btn gold" href="/pray?all=1&shuffle=1">🎲 Pray now, shuffled</a>
+			<a class="btn gold" href="/pray?all=1&shuffle=1">Pray now, shuffled</a>
 			<a class="btn quiet" href="/pray">Choose prayers, a set, or a tag</a>
 		</div>
 	{/if}
@@ -221,37 +223,43 @@
 		margin: 0 0 0.5rem;
 	}
 
+	/* Reading, as DESIGN.md assigns it: 1.7, not 1.6. The context verses are scripture too,
+	 * so they take the same role in soft ink rather than a 0.95rem serif step that exists
+	 * nowhere else in the app. */
 	.votd-text {
 		font-family: var(--display);
 		font-size: 1.15rem;
 		font-style: italic;
-		line-height: 1.6;
+		line-height: 1.7;
 		margin: 0;
 	}
 
 	.votd-context {
 		font-family: var(--display);
-		font-size: 0.95rem;
-		line-height: 1.6;
+		font-size: 1.15rem;
+		font-weight: 380;
+		line-height: 1.7;
 		color: var(--ink-soft);
 		margin: 0.4rem 0;
 	}
 
 	.votd-verse sup {
-		color: var(--gold);
+		color: var(--gold-text);
 		font-size: 0.65em;
 		margin-right: 0.25em;
 		font-family: var(--ui);
 	}
 
 	.votd-expand {
-		display: block;
+		display: flex;
+		align-items: center;
+		min-height: 2.75rem;
 		background: none;
 		border: none;
 		padding: 0.3rem 0;
 		margin: 0;
-		color: var(--gold);
-		font-size: 0.78rem;
+		color: var(--gold-text);
+		font-size: 0.85rem;
 		font-weight: 600;
 		cursor: pointer;
 		text-align: left;
@@ -271,6 +279,7 @@
 
 	.lectionary summary {
 		cursor: pointer;
+		min-height: 2.75rem;
 		padding: 0.5rem 0;
 		display: flex;
 		justify-content: space-between;
@@ -297,16 +306,18 @@
 		color: var(--ink-soft);
 	}
 
+	/* the passage is Reading, which is what DESIGN.md already claimed: weight 400 at the
+	 * citation size was neither role */
 	.passage {
 		font-family: var(--display);
-		font-weight: 400;
-		font-size: 1.05rem;
-		line-height: 1.75;
+		font-weight: 380;
+		font-size: 1.15rem;
+		line-height: 1.7;
 		padding: 0.25rem 0 1rem;
 	}
 
 	.passage sup {
-		color: var(--gold);
+		color: var(--gold-text);
 		font-size: 0.65em;
 		margin-right: 0.25em;
 		font-family: var(--ui);
@@ -317,7 +328,7 @@
 		float: left;
 		line-height: 0.85;
 		padding: 0.05em 0.08em 0 0;
-		color: var(--gold);
+		color: var(--gold-text);
 		font-weight: 550;
 	}
 
@@ -333,7 +344,9 @@
 	}
 
 	.btn {
-		display: inline-block;
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
 		font-weight: 550;
 		padding: 0.5rem 1rem;
 		border-radius: var(--radius);
@@ -366,7 +379,7 @@
 	.btn:global(.quiet) {
 		background: transparent;
 		color: var(--ink-soft);
-		border: 1px solid var(--linen-deep);
+		border: 1px solid var(--field-border);
 	}
 
 	.btn:global(.gold) {

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import ConfirmDialog, { type Ask } from '$lib/ConfirmDialog.svelte';
 	import {
 		MIN_PASSWORD_LENGTH,
 		changePassword,
@@ -46,22 +47,33 @@
 	});
 
 	function toggleSection(type: string) {
-		setReadingSectionEnabled(type, !isSectionEnabled($readingPrefs, type));
+		const on = !isSectionEnabled($readingPrefs, type);
+		setReadingSectionEnabled(type, on);
+		note(`Reading sections updated.`);
+	}
+
+	/* Every toggle on this page was silent, including one that is a network write. */
+	let saved = $state('');
+	function note(message: string) {
+		saved = message;
 	}
 
 	async function toggleKeep() {
 		keepUnlocked = !keepUnlocked;
 		await setKeepUnlocked(keepUnlocked);
+		note(keepUnlocked ? 'This device will stay unlocked.' : 'This device will ask for your password.');
 	}
 
 	function toggleMusicAuto() {
 		musicAuto = !musicAuto;
 		localStorage.setItem('musicAuto', musicAuto ? '1' : '0');
+		note(musicAuto ? 'Music will start with a session.' : 'Music will wait for you to start it.');
 	}
 
 	function toggleMusicShuffle() {
 		musicShuffle = !musicShuffle;
 		localStorage.setItem('musicShuffle', musicShuffle ? '1' : '0');
+		note(musicShuffle ? 'Tracks will shuffle.' : 'Tracks will play in order.');
 	}
 
 	async function submitPassword(e: SubmitEvent) {
@@ -91,19 +103,40 @@
 		}
 	}
 
-	async function signOut() {
-		await logout();
-		goto('/login');
+	let ask = $state<Ask | null>(null);
+
+	/* Wiping the keys off this device deserves at least the guard that deleting one archived
+	 * prayer gets. If the person relied on "keep me unlocked" and cannot recall their password,
+	 * this plus a mislaid recovery phrase is everything they have written, gone. */
+	function askSignOut() {
+		ask = {
+			heading: 'Sign out of Heartfelt on this device?',
+			detail:
+				'Your prayers stay encrypted on the server. To get back in you will need your password, or your recovery phrase.',
+			confirmLabel: 'Sign out',
+			run: async () => {
+				await logout();
+				goto('/login');
+			}
+		};
 	}
 </script>
 
 <svelte:head><title>Settings — Heartfelt</title></svelte:head>
 
-<p class="rubric">Settings</p>
+<!-- this page had no h1 either: "Settings" was a rubric -->
+<p class="rubric">Heartfelt</p>
+<h1>Settings</h1>
 {#if email}<p class="muted">Signed in as {email}</p>{/if}
+<p class="sr-only" role="status">{saved}</p>
+<!-- said once, instead of three cards each repeating a variant of "also just this device" -->
+<p class="muted small scope-note">
+	Unlocking, appearance and music are settings for this device alone. Your reading choices
+	follow your account.
+</p>
 
 <div class="card block">
-	<h3>This device</h3>
+	<h2>This device</h2>
 	<label class="check">
 		<input type="checkbox" checked={keepUnlocked} onchange={toggleKeep} />
 		Keep me unlocked on this device
@@ -115,7 +148,9 @@
 </div>
 
 <div class="card block">
-	<h3>Appearance</h3>
+	<h2>Appearance</h2>
+	<fieldset>
+		<legend class="sr-only">Appearance</legend>
 	{#each THEME_OPTIONS as o (o.theme)}
 		<label class="check">
 			<input
@@ -127,31 +162,34 @@
 			{o.label}
 		</label>
 	{/each}
+	</fieldset>
+	<p class="muted small">The same icon in the header switches between these too.</p>
+</div>
+
+<div class="card block">
+	<h2>Music</h2>
+	<!-- the radio groups got a fieldset in the last pass and the checkbox groups did not,
+	     which left two related checkboxes announced as two unrelated ones -->
+	<fieldset>
+		<legend class="sr-only">Music</legend>
+		<label class="check">
+			<input type="checkbox" checked={musicAuto} onchange={toggleMusicAuto} />
+			Start music automatically when praying
+		</label>
+		<label class="check">
+			<input type="checkbox" checked={musicShuffle} onchange={toggleMusicShuffle} />
+			Shuffle tracks
+		</label>
+	</fieldset>
 	<p class="muted small">
-		Also just this device, like the unlock setting above. The same icon in the header switches
-		between these too.
+		Either way, the player on the Pray page can start or stop the music during any session.
 	</p>
 </div>
 
 <div class="card block">
-	<h3>Music</h3>
-	<label class="check">
-		<input type="checkbox" checked={musicAuto} onchange={toggleMusicAuto} />
-		Start music automatically when praying
-	</label>
-	<label class="check">
-		<input type="checkbox" checked={musicShuffle} onchange={toggleMusicShuffle} />
-		Shuffle tracks
-	</label>
-	<p class="muted small">
-		Also just this device. Either way, the player on the Pray page can start or stop the music
-		during any session.
-	</p>
-</div>
-
-<div class="card block">
-	<h3>Daily reading</h3>
-	<p class="muted small">On the Today page, show:</p>
+	<h2>Daily reading</h2>
+	<fieldset>
+		<legend class="muted small reading-legend">On the Today page, show:</legend>
 	{#each DAILY_READING_OPTIONS as o (o.mode)}
 		<label class="check">
 			<input
@@ -163,6 +201,7 @@
 			{o.label}
 		</label>
 	{/each}
+	</fieldset>
 
 	{#if dailyReadingMode($readingPrefs) !== 'verse'}
 		<p class="muted small subsection">
@@ -170,49 +209,111 @@
 			Testament, psalms, New Testament, Gospel); Sundays follow the Revised Common
 			Lectionary (First Reading, Psalm, Second Reading, Gospel).
 		</p>
-		{#each READING_SECTIONS as s (s.type)}
-			<label class="check">
-				<input
-					type="checkbox"
-					checked={isSectionEnabled($readingPrefs, s.type)}
-					onchange={() => toggleSection(s.type)}
-				/>
-				{s.label}
-			</label>
-		{/each}
+		<fieldset>
+			<legend class="sr-only">Sections of the fuller reading</legend>
+			{#each READING_SECTIONS as s (s.type)}
+				<label class="check">
+					<input
+						type="checkbox"
+						checked={isSectionEnabled($readingPrefs, s.type)}
+						onchange={() => toggleSection(s.type)}
+					/>
+					{s.label}
+				</label>
+			{/each}
+		</fieldset>
 	{/if}
 </div>
 
 <form class="card block" onsubmit={submitPassword}>
-	<h3>Change password</h3>
+	<h2>Change password</h2>
 	<p class="muted small">
 		Your prayers stay as they are; only the password that unlocks them changes. Your recovery
 		phrase keeps working.
 	</p>
+	<!-- the one thing here that genuinely cannot be queued, so it says why rather than
+	     just fading out -->
+	{#if $offline}
+		<p class="muted small">Changing your password needs a connection. Everything else works offline.</p>
+	{/if}
 	<label for="old-pw">Current password</label>
-	<input id="old-pw" type="password" bind:value={oldPw} autocomplete="current-password" required disabled={$offline} />
+	<input
+		id="old-pw"
+		type="password"
+		bind:value={oldPw}
+		autocomplete="current-password"
+		required
+		disabled={$offline}
+		aria-invalid={pwError}
+		aria-describedby={pwMsg ? 'pw-msg' : undefined}
+	/>
 	<label for="new-pw">New password</label>
-	<input id="new-pw" type="password" bind:value={newPw} autocomplete="new-password" required disabled={$offline} />
+	<input
+		id="new-pw"
+		type="password"
+		bind:value={newPw}
+		autocomplete="new-password"
+		required
+		disabled={$offline}
+		aria-invalid={pwError}
+		aria-describedby={pwMsg ? 'pw-msg' : undefined}
+	/>
 	<label for="confirm-pw">Confirm new password</label>
-	<input id="confirm-pw" type="password" bind:value={confirmPw} autocomplete="new-password" required disabled={$offline} />
-	{#if pwMsg}<p class={pwError ? 'error' : 'ok'}>{pwMsg}</p>{/if}
+	<input
+		id="confirm-pw"
+		type="password"
+		bind:value={confirmPw}
+		autocomplete="new-password"
+		required
+		disabled={$offline}
+		aria-invalid={pwError}
+		aria-describedby={pwMsg ? 'pw-msg' : undefined}
+	/>
+	{#if pwMsg}
+		<p id="pw-msg" class={pwError ? 'error' : 'ok'} role={pwError ? 'alert' : 'status'}>{pwMsg}</p>
+	{/if}
 	<div class="actions">
 		<button type="submit" disabled={busy || $offline}>{busy ? 'Changing…' : 'Change password'}</button>
 	</div>
 </form>
 
 <div class="card block">
-	<h3>Sign out</h3>
+	<h2>Sign out</h2>
 	<p class="muted small">Signing out removes your prayers and keys from this device.</p>
-	<button class="danger" onclick={signOut}>Sign out</button>
+	<button class="danger" onclick={askSignOut}>Sign out</button>
 </div>
 
+<ConfirmDialog bind:ask />
+
 <style>
+	h1 {
+		font-size: 1.6rem;
+		margin-bottom: 0.35rem;
+	}
+
+	.scope-note {
+		margin: 0.35rem 0 0;
+	}
+
+	fieldset {
+		border: 0;
+		padding: 0;
+		margin: 0;
+		min-inline-size: 0;
+	}
+
+	.reading-legend {
+		padding: 0;
+	}
+
 	.block {
 		margin-top: 1rem;
 	}
 
-	.block h3 {
+	/* a card heading, not a page heading: promoted from h3 to h2 to close the h1-to-h3
+	 * gap, and held at the title size so nothing looks louder than it is */
+	.block h2 {
+		font-size: 1.15rem;
 		margin-bottom: 0.35rem;
 	}
 
@@ -220,6 +321,7 @@
 		display: flex;
 		gap: 0.5rem;
 		align-items: baseline;
+		min-height: 2.75rem;
 		font-weight: 500;
 		color: var(--ink);
 		margin-top: 0.5rem;
@@ -240,7 +342,7 @@
 	}
 
 	.ok {
-		color: #3e6b4f;
+		color: var(--affirm);
 		font-size: 0.9rem;
 		margin: 0.75rem 0 0;
 	}

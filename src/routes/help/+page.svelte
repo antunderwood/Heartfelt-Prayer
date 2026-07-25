@@ -33,11 +33,16 @@
 			through each morning. A prayer can belong to more than one set.
 		</li>
 		<li>
-			<strong>Reorder</strong> by dragging the handle (⠿) on a prayer, or with the up/down arrows.
+			<strong>Reorder</strong> by dragging the handle at the left of a prayer, or by selecting it
+			with the keyboard and using the up and down arrow keys.
 		</li>
 		<li>
 			<strong>Archive</strong> puts a prayer aside without deleting it; archived prayers have
 			their own view and can be restored or deleted for good from there.
+		</li>
+		<li>
+			<strong>Edit, archive, mark answered</strong> and the rest live behind the ⋯ button at the
+			right of each prayer, so the list stays quiet until you need them.
 		</li>
 	</ul>
 </section>
@@ -47,13 +52,17 @@
 	<p>
 		A focused, one-at-a-time view for going through prayers: all of them, one set, or one tag,
 		in order or shuffled. Move between prayers with the on-screen buttons, the arrow keys, or by
-		swiping. Mark a prayer answered right from here, with an optional note on how.
+		swiping. Mark a prayer answered right from here, with an optional note on how; the prayer
+		and your note are held on screen until you choose to move on. If you are interrupted, the
+		session picks up where you left it.
 	</p>
 	<p>
 		Quiet instrumental music can play while you pray. The small player at the foot of the page
 		picks the track, starts and pauses it, sets the volume, and shows how far through the track
-		is; each track loops until you pause it, and your choice and volume are remembered on this
-		device. The music comes from <a href="https://pixabay.com/music/" target="_blank" rel="noopener">Pixabay</a>.
+		is; when a track ends the next one follows (at random, if you have turned on shuffling in
+		Settings), and your choice and volume are remembered on this device. The music fades out
+		when a session ends. It comes from
+		<a href="https://pixabay.com/music/" target="_blank" rel="noopener">Pixabay</a>.
 	</p>
 </section>
 
@@ -78,8 +87,9 @@
 			reading, or both, and which sections of the fuller reading appear.
 		</li>
 		<li>
-			<strong>Music:</strong> start music automatically whenever a prayer session begins. Off
-			unless you turn it on, and this device only; the player on the Pray page works either way.
+			<strong>Music:</strong> start music automatically whenever a prayer session begins, and
+			shuffle the tracks. Both off unless you turn them on, and this device only; the player on
+			the Pray page works either way.
 		</li>
 		<li>
 			<strong>Keep me unlocked:</strong> on this device only. On, your prayers open without a
@@ -107,8 +117,9 @@
 	<h2>Install and offline</h2>
 	<p>
 		Heartfelt can be installed like an app, from your browser's "Add to Home Screen" or "Install"
-		option. Once installed, or even just visited before, your prayers stay readable offline; you
-		will need a connection again to add or change anything.
+		option. Once installed, or even just visited before, your prayers stay readable offline, and
+		anything you add or change is kept on the device and sent the moment you are back online. The
+		one exception is changing your password, which needs a connection at the time.
 	</p>
 </section>
 
@@ -126,8 +137,9 @@
 		margin-bottom: 1rem;
 	}
 
+	/* the Title step, as in Settings: this was 1.05rem, which is the citation size */
 	.block h2 {
-		font-size: 1.05rem;
+		font-size: 1.15rem;
 		margin: 0 0 0.5rem;
 	}
 
