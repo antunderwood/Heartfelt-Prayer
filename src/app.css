@@ -100,6 +100,12 @@ body {
 	font-size: 1rem;
 	line-height: 1.55;
 	-webkit-font-smoothing: antialiased;
+	/* Android Chrome reads a horizontal drag near the edge as its own swipe-to-navigate
+	 * gesture (back/forward), sliding the page and revealing blank space since a PWA has
+	 * nothing behind it in history. This is a separate mechanism from touch-action, which
+	 * only governs native scrolling/panning, not that navigation gesture; it's what let the
+	 * OS win over the pray page's own swipe-to-advance handler. */
+	overscroll-behavior-x: none;
 }
 
 h1,
