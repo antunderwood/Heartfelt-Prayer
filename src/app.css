@@ -285,6 +285,21 @@ button:disabled {
 	padding: 1rem 1.15rem;
 }
 
+/* List rows (prayers, answered): a repeated row is not a card. Ambient shadow is reserved
+ * for a single distinct surface (verse of the day, pray-cta, a form); ten of them stacked in
+ * a list read as decoration, not focus, which is what the elevation rule forbids. Flush,
+ * full-width, divided by a hairline — the same shape the lectionary disclosure rows already
+ * use. A row still lifts to --shadow while being dragged: that is the one moment it is
+ * actually the focus of the screen. */
+.list-row {
+	padding: 0.75rem 0.15rem;
+	border-top: 1px solid var(--linen-deep);
+}
+
+.list-row:first-child {
+	border-top: none;
+}
+
 /* Tag chips. The stored --tag hex is never painted directly: the ten palette colours span
  * 3.10:1 to 7.43:1 on paper, so half of them fail as text on one ground or the other. The
  * mix with the theme ink fixes that, and the weight is per-theme (--tag-weight) because the
@@ -301,8 +316,11 @@ button:disabled {
 	padding: 0.1rem 0.55rem;
 	border-radius: 999px;
 	color: var(--tag-ink);
-	border: 1px solid color-mix(in srgb, var(--tag-ink) 45%, transparent);
-	background: color-mix(in srgb, var(--tag-ink) 10%, transparent);
+	/* Richer wash (design review, turn 1d): fill 10%→26%, border 45%→70%. The hue itself now
+	 * carries more of the chip instead of resting almost entirely on the label text; the
+	 * --tag-ink mix and its audited contrast figures are unchanged. */
+	border: 1px solid color-mix(in srgb, var(--tag-ink) 70%, transparent);
+	background: color-mix(in srgb, var(--tag-ink) 26%, transparent);
 }
 
 .error {

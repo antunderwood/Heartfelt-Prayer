@@ -142,14 +142,47 @@
 							</svg>
 						{/if}
 					</button>
+					<a
+						class="icon"
+						href="/settings"
+						aria-label="Settings"
+						title="Settings"
+						aria-current={page.url.pathname === '/settings' ? 'page' : undefined}
+					>
+						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+							<circle cx="12" cy="12" r="3.2" />
+							<path d="M12 3v2.4M12 18.6V21M21 12h-2.4M5.4 12H3M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7M18.4 18.4l-1.7-1.7M7.3 7.3 5.6 5.6" />
+						</svg>
+					</a>
 				</div>
 			</div>
 			<nav>
-				<a href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>Today</a>
-				<a href="/pray" aria-current={page.url.pathname === '/pray' ? 'page' : undefined}>Pray</a>
-				<a href="/prayers" aria-current={page.url.pathname === '/prayers' ? 'page' : undefined}>Prayers</a>
-				<a href="/answered" aria-current={page.url.pathname === '/answered' ? 'page' : undefined}>Answered</a>
-				<a href="/settings" aria-current={page.url.pathname === '/settings' ? 'page' : undefined}>Settings</a>
+				<a href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>
+					<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+						<rect x="4" y="5" width="16" height="15" rx="2" />
+						<path d="M4 9h16M9 3v4M15 3v4" />
+					</svg>
+					Today
+				</a>
+				<a href="/pray" aria-current={page.url.pathname === '/pray' ? 'page' : undefined}>
+					<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+						<path d="M12 20s-7-4.35-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.65 12 20 12 20Z" />
+					</svg>
+					Pray
+				</a>
+				<a href="/prayers" aria-current={page.url.pathname === '/prayers' ? 'page' : undefined}>
+					<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+						<path d="M5 4h11a2 2 0 0 1 2 2v14l-7.5-3L5 20V4Z" />
+					</svg>
+					Prayers
+				</a>
+				<a href="/answered" aria-current={page.url.pathname === '/answered' ? 'page' : undefined}>
+					<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+						<circle cx="12" cy="12" r="9" />
+						<path d="M8.5 12.5l2.3 2.3L16 9.6" />
+					</svg>
+					Answered
+				</a>
 			</nav>
 		</header>
 		{#if $offline}
@@ -241,9 +274,9 @@
 	}
 
 	header {
-		padding: 0.5rem 0 1rem;
+		padding: 0.35rem 0 0.6rem;
 		border-bottom: 1px solid var(--rule);
-		margin-bottom: 1.5rem;
+		margin-bottom: 0.9rem;
 	}
 
 	.header-top {
@@ -257,7 +290,7 @@
 	nav {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.35rem 1rem;
+		gap: 14px;
 		font-size: 0.9rem;
 	}
 
@@ -282,6 +315,7 @@
 	nav a {
 		display: inline-flex;
 		align-items: center;
+		gap: 0.3rem;
 		min-height: 2.75rem;
 		text-decoration: none;
 		color: var(--ink-soft);

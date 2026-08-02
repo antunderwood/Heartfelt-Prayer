@@ -445,7 +445,7 @@
 
 <ul class="prayer-list" class:dragging-active={draggingId !== null}>
 	{#each visible as p (p.id)}
-		<li class="card prayer" class:dragging={draggingId === p.id} bind:this={itemEls[p.id]}>
+		<li class="list-row prayer" class:dragging={draggingId === p.id} bind:this={itemEls[p.id]}>
 			{#if editingId === p.id}
 				{@render editor()}
 			{:else}
@@ -810,7 +810,6 @@
 		padding: 0;
 		margin: 0.75rem 0 0;
 		display: grid;
-		gap: 0.75rem;
 	}
 
 	.prayer-head {
@@ -899,6 +898,9 @@
 	}
 
 	.prayer.dragging {
+		background: var(--paper);
+		border-radius: var(--radius);
+		padding-inline: 0.85rem;
 		box-shadow: 0 12px 28px #23294640;
 	}
 

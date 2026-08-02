@@ -538,17 +538,29 @@
 	}
 
 	.picker-group {
-		margin-top: 1.5rem;
+		margin-top: 0.75rem;
 	}
 
 	.picker-group:first-of-type {
-		margin-top: 1rem;
+		margin-top: 0.6rem;
 	}
 
 	.choices {
 		display: grid;
 		gap: 0.75rem;
 		margin-top: 0.5rem;
+	}
+
+	.empty {
+		padding: 0.7rem 0.85rem;
+	}
+
+	.picker-group .btns button {
+		padding: 0.4rem 0.7rem;
+	}
+
+	.choice {
+		padding: 0.7rem 0.85rem;
 	}
 
 	.choice h2 .chip {

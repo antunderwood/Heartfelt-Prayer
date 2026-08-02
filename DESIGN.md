@@ -139,6 +139,11 @@ components:
     textColor: "{colors.ink}"
     rounded: "{rounded.sm}"
     padding: "1rem 1.15rem"
+  list-row:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    borderColor: "{colors.linen-deep}"
+    padding: "0.75rem 0.15rem"
   input:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
@@ -296,6 +301,10 @@ identically. `--tag-weight` is per-theme (50% light, 40% dark) because **the pai
 measured is the label against this chip's own 10% fill, not against the bare card**: at a flat 50%
 that put plum at 4.15:1 and violet at 4.24:1 in dark. At 50/40 the worst of the ten is 4.81:1 in
 dark and 5.31:1 in light. Tags read as categories, never as priorities.
+
+A tag chip's fill and border sit at 26% and 70% of `--tag-ink` (raised from 10%/45% in the design
+review — turn 1d, "richer wash"): the ten hues read distinctly from a glance instead of nearly
+identically, without touching the `--tag-weight` mix or its audited contrast figures.
 
 Two semantic colours are drawn from the same family, which is why they never look bolted on:
 **Clay** (`{colors.danger}`) for destructive actions and errors, and **Pine**
@@ -479,6 +488,13 @@ surface you are currently acting on, and the object you are physically holding.
 ambient, it must be because it is the focus of the screen or is under the user's finger. Hover
 does not lift anything.
 
+**Repeated rows do not get ambient shadow.** Ambient shadow marks a single distinct surface —
+one verse-of-the-day card, one pray-cta, one form. A list of ten prayers is not ten surfaces; it
+is one list, and ten stacked shadows read as texture, not focus. Prayer and answered-prayer rows
+use `{components.list-row}` — flush, full-width, divided by a `{colors.linen-deep}` hairline,
+the same shape the lectionary disclosure rows on Today already use. A row still earns `{shadow}`
+the moment it is actually lifted: dragging to reorder.
+
 ## Shapes
 
 Small, consistent, unfashionable radii. `{rounded.sm}` (6px) is the default for buttons, inputs,
@@ -582,6 +598,19 @@ made a filter row at rest look entirely switched on.
 - **Shadow Strategy:** the ambient shadow from Elevation, and nothing more at rest.
 - **Border:** none. The tonal step plus the ambient shadow is the whole separation.
 - **Internal Padding:** `1rem 1.15rem`, rising to `1.5rem` for auth panels.
+- **Use a card for one thing, not many.** A card is for a single distinct surface: the verse of
+  the day, the pray-cta, a form, an empty state. It is not the unit for a repeated row in a
+  list — see List Rows.
+
+### List Rows
+
+A repeated row (a prayer, an answered prayer) is not a card: no paper fill, no radius, no
+shadow at rest. Rows sit flush and full-width on the linen ground, separated by a
+`{colors.linen-deep}` 1px top hairline (`{components.list-row}`), the same shape as the
+lectionary disclosure rows on Today. This reads as one continuous page rather than a stack of
+notes, and it is what the Lift-Is-Meaning rule actually asks for: the row that is being dragged
+to reorder lifts to the ambient shadow and a paper fill for that one moment, and nothing else in
+the list does.
 
 ### Confirmation Dialog
 
@@ -764,6 +793,8 @@ whole cluster is deliberately plainer than the pray card above it.
 - **Don't** use gradient text, glassmorphism, backdrop blur, radii of 16px or more, emoji in section
   headings, or neon dark-mode accents.
 - **Don't** lift a surface on hover, or animate colour on hover. Depth means focus or touch only.
+- **Don't** give every row in a list its own card and shadow. That is decoration wearing the
+  costume of a rule the system already has one of — see Repeated rows do not get ambient shadow.
 - **Don't** exceed the 40rem single column, or add a wide breakpoint that introduces a second column.
 - **Don't** give tag colours different lightness values to imply priority. They are categories.
 - **Don't** set prayer or scripture text in the sans, and don't set button labels in the serif.

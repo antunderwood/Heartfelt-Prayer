@@ -209,11 +209,12 @@
 <style>
 	h1 {
 		font-size: 1.6rem;
-		margin-bottom: 1.25rem;
+		margin-bottom: 0.6rem;
 	}
 
 	.verse-of-day {
-		margin-bottom: 1.25rem;
+		padding: 0.7rem 0.85rem;
+		margin-bottom: 0.6rem;
 	}
 
 	.votd-citation {
@@ -267,6 +268,10 @@
 
 	.votd-expand:hover {
 		text-decoration: underline;
+	}
+
+	.lectionary {
+		padding: 0.7rem 0.85rem;
 	}
 
 	.lectionary details {
@@ -333,6 +338,7 @@
 	}
 
 	.pray-cta {
+		padding: 0.7rem 0.85rem;
 		margin-top: 0;
 	}
 
@@ -388,8 +394,12 @@
 		border: 1px solid var(--gold-soft);
 	}
 
+	.hairline {
+		margin: 0.75rem 0;
+	}
+
 	.manage-link {
-		margin-top: 1.5rem;
+		margin-top: 0.75rem;
 		text-align: center;
 		font-size: 0.85rem;
 	}

@@ -57,7 +57,7 @@
 		onContinue={continueAfterAnswer}
 	/>
 {:else if marking}
-	<form class="card" onsubmit={(e) => { e.preventDefault(); if (marking) confirmAnswer(marking); }}>
+	<form class="card mark-form" onsubmit={(e) => { e.preventDefault(); if (marking) confirmAnswer(marking); }}>
 		<p class="rubric">Mark as answered</p>
 		<h1>{marking.content.title}</h1>
 		{#if marking.content.body}<p class="muted body">{marking.content.body}</p>{/if}
@@ -89,7 +89,7 @@
 	{:else}
 		<ul class="list">
 			{#each answered as p (p.id)}
-				<li class="card">
+				<li class="list-row">
 					<p class="date">{fmt.format(new Date(p.answeredAt!))}</p>
 					<h2>{p.content.title}</h2>
 					{#if p.content.body}<p class="muted body">{p.content.body}</p>{/if}
@@ -111,7 +111,6 @@
 		padding: 0;
 		margin: 0.75rem 0 0;
 		display: grid;
-		gap: 0.75rem;
 	}
 
 	.date {
@@ -124,7 +123,11 @@
 
 	h1 {
 		font-size: 1.6rem;
-		margin-bottom: 1rem;
+		margin-bottom: 0.6rem;
+	}
+
+	.mark-form {
+		padding: 0.7rem 0.85rem;
 	}
 
 	.list h2 {
