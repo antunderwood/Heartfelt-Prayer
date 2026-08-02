@@ -338,7 +338,7 @@
 	{:else}
 		<section class="picker-group">
 			<p class="rubric">Everything</p>
-			<div class="card choice">
+			<div class="card choice outline">
 				<h2>All prayers</h2>
 				<p class="muted">{activeCount} {activeCount === 1 ? 'prayer' : 'prayers'}</p>
 				<div class="btns">
@@ -351,11 +351,13 @@
 		{#if $sets.length > 0}
 			<section class="picker-group">
 				<p class="rubric">By set</p>
-				<div class="choices">
+				<div class="choice-list">
 					{#each $sets as s (s.id)}
-						<div class="card choice">
-							<h2>{s.name}</h2>
-							<p class="muted">{s.prayerIds.length} {s.prayerIds.length === 1 ? 'prayer' : 'prayers'}</p>
+						<div class="choice-row">
+							<div>
+								<span class="choice-name">{s.name}</span>
+								<span class="muted">{s.prayerIds.length} {s.prayerIds.length === 1 ? 'prayer' : 'prayers'}</span>
+							</div>
 							<div class="btns">
 								<button onclick={() => startSession(`/pray?set=${s.id}`)}>In order</button>
 								<button class="gold" onclick={() => startSession(`/pray?set=${s.id}&shuffle=1`)}>Shuffled</button>
@@ -369,11 +371,13 @@
 		{#if tagsWithPrayers.length > 0}
 			<section class="picker-group">
 				<p class="rubric">By tag</p>
-				<div class="choices">
+				<div class="choice-list">
 					{#each tagsWithPrayers as { tag, count } (tag.id)}
-						<div class="card choice">
-							<h2><span class="chip" style="--tag: {tag.color}">{tag.name}</span></h2>
-							<p class="muted">{count} {count === 1 ? 'prayer' : 'prayers'}</p>
+						<div class="choice-row">
+							<div>
+								<span class="chip" style="--tag: {tag.color}">{tag.name}</span>
+								<span class="muted">{count} {count === 1 ? 'prayer' : 'prayers'}</span>
+							</div>
 							<div class="btns">
 								<button onclick={() => startSession(`/pray?tag=${tag.id}`)}>In order</button>
 								<button class="gold" onclick={() => startSession(`/pray?tag=${tag.id}&shuffle=1`)}>Shuffled</button>
@@ -545,10 +549,16 @@
 		margin-top: 0.6rem;
 	}
 
-	.choices {
-		display: grid;
-		gap: 0.75rem;
+	.choice-list {
 		margin-top: 0.5rem;
+	}
+
+	.choice-name {
+		font-family: var(--display);
+		font-weight: 550;
+		font-size: 1rem;
+		color: var(--ink);
+		margin-right: 0.5rem;
 	}
 
 	.empty {
@@ -561,10 +571,6 @@
 
 	.choice {
 		padding: 0.7rem 0.85rem;
-	}
-
-	.choice h2 .chip {
-		font-size: 0.9rem;
 	}
 
 	.choice h2 {

@@ -300,6 +300,37 @@ button:disabled {
 	border-top: none;
 }
 
+/* A card that holds a single small form (the pray picker's "All prayers") but sits on a
+ * screen with nothing yet in focus: the ambient shadow reads as more weight than the moment
+ * needs. Same field-border edge already used on inputs and quiet buttons, no shadow. */
+.card.outline {
+	box-shadow: none;
+	border: 1px solid var(--field-border);
+}
+
+/* A repeated set of small forms (pray picker's "By set"/"By tag"), each still needing its own
+ * two buttons, so a plain .list-row (text only) isn't enough — but a stack of shadowed cards is
+ * the same over-elevation .list-row already fixes for prayer/answered rows. Flush, hairline
+ * dividers, content and actions on one wrapping row. */
+.choice-list {
+	display: flex;
+	flex-direction: column;
+}
+
+.choice-row {
+	padding: 0.7rem 0;
+	border-top: 1px solid var(--linen-deep);
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.75rem;
+	flex-wrap: wrap;
+}
+
+.choice-row:first-child {
+	border-top: none;
+}
+
 /* Tag chips. The stored --tag hex is never painted directly: the ten palette colours span
  * 3.10:1 to 7.43:1 on paper, so half of them fail as text on one ground or the other. The
  * mix with the theme ink fixes that, and the weight is per-theme (--tag-weight) because the

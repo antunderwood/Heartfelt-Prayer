@@ -601,6 +601,11 @@ made a filter row at rest look entirely switched on.
 - **Use a card for one thing, not many.** A card is for a single distinct surface: the verse of
   the day, the pray-cta, a form, an empty state. It is not the unit for a repeated row in a
   list — see List Rows.
+- **Outline variant** (`.card.outline`): the ambient shadow dropped for a `{colors.field-border}`
+  edge, same weight as an input or a quiet button. For a single-form card sitting on a screen with
+  nothing yet in focus — the pray picker's "All prayers" card — where the shadow reads as more
+  visual weight than the moment needs. Not a replacement for the ambient shadow generally; a card
+  earns the shadow by default.
 
 ### List Rows
 
@@ -611,6 +616,14 @@ lectionary disclosure rows on Today. This reads as one continuous page rather th
 notes, and it is what the Lift-Is-Meaning rule actually asks for: the row that is being dragged
 to reorder lifts to the ambient shadow and a paper fill for that one moment, and nothing else in
 the list does.
+
+**Choice rows.** The pray picker's "By set" and "By tag" groups are a repeated set of small forms
+(a name, a count, two buttons), not plain text rows, so a bare list-row is too little — but a
+stack of shadowed `.card.choice` per set/tag is the same over-elevation `{components.list-row}`
+exists to fix. `.choice-row` is the hybrid: `{components.list-row}`'s flush hairline shape, with
+the name/count and the action buttons on one wrapping flex row. The picker's single "All prayers"
+entry stays a card (it is one thing, not many) but takes the `.card.outline` variant so the whole
+screen reads as one register — no shadow until something is actually lifted.
 
 ### Confirmation Dialog
 
