@@ -1,0 +1,20 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font-size",
+        "value": "0.62rem",
+        "createdAt": "2026-08-03T09:44:34.302Z",
+        "reason": "User confirmed 0.62rem tab-bar label size is intentional, taken literally from the approved 1a bottom-tab-bar mockup"
+      },
+      {
+        "rule": "design-system-radius",
+        "value": "2px",
+        "createdAt": "2026-08-03T09:45:23.928Z",
+        "reason": "User confirmed 2px active-tab underline radius is intentional, taken literally from the approved 1a bottom-tab-bar mockup"
+      }
+    ]
+  }
+}

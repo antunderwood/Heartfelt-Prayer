@@ -156,35 +156,41 @@
 					</a>
 				</div>
 			</div>
-			<nav>
+		</header>
+		<nav class="tabbar" aria-label="Main">
+			<div class="tabbar-inner">
 				<a href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>
-					<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+					<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
 						<rect x="4" y="5" width="16" height="15" rx="2" />
 						<path d="M4 9h16M9 3v4M15 3v4" />
 					</svg>
-					Today
+					<span>Today</span>
+					<span class="tab-underline"></span>
 				</a>
 				<a href="/pray" aria-current={page.url.pathname === '/pray' ? 'page' : undefined}>
-					<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+					<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
 						<path d="M12 20s-7-4.35-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.65 12 20 12 20Z" />
 					</svg>
-					Pray
+					<span>Pray</span>
+					<span class="tab-underline"></span>
 				</a>
 				<a href="/prayers" aria-current={page.url.pathname === '/prayers' ? 'page' : undefined}>
-					<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+					<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
 						<path d="M5 4h11a2 2 0 0 1 2 2v14l-7.5-3L5 20V4Z" />
 					</svg>
-					Prayers
+					<span>Prayers</span>
+					<span class="tab-underline"></span>
 				</a>
 				<a href="/answered" aria-current={page.url.pathname === '/answered' ? 'page' : undefined}>
-					<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+					<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
 						<circle cx="12" cy="12" r="9" />
 						<path d="M8.5 12.5l2.3 2.3L16 9.6" />
 					</svg>
-					Answered
+					<span>Answered</span>
+					<span class="tab-underline"></span>
 				</a>
-			</nav>
-		</header>
+			</div>
+		</nav>
 		{#if $offline}
 			<!-- it is no longer read-only: writes are kept on the device and sent on reconnect -->
 			<p class="offline-note" role="status">
@@ -270,7 +276,9 @@
 	.frame {
 		max-width: 40rem;
 		margin: 0 auto;
-		padding: 1rem 1rem 3rem;
+		/* the tabbar is fixed below the viewport's own bottom edge, not the frame's, so its
+		 * height (plus the home-indicator safe area) has to be reserved here instead */
+		padding: 1rem 1rem calc(3rem + 60px + env(safe-area-inset-bottom));
 	}
 
 	header {
@@ -285,14 +293,6 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.5rem 1rem;
-		margin-bottom: 0.5rem;
-	}
-
-	nav {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 14px;
-		font-size: 0.9rem;
 	}
 
 	.header-icons {
@@ -312,19 +312,53 @@
 		color: var(--gold-text);
 	}
 
-	/* text links, but still the app's primary navigation: the row was ~19px tall */
-	nav a {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		min-height: 2.75rem;
-		text-decoration: none;
-		color: var(--ink-soft);
+	/* Fixed below the viewport, not the frame: a bottom tab bar has to stay put while the
+	 * page it belongs to scrolls underneath it. */
+	.tabbar {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background: var(--paper);
+		border-top: 1px solid color-mix(in srgb, var(--gold-text) 30%, transparent);
+		padding-bottom: env(safe-area-inset-bottom);
+		z-index: 10;
 	}
 
-	nav a[aria-current='page'] {
+	.tabbar-inner {
+		display: flex;
+		max-width: 40rem;
+		height: 60px;
+		margin: 0 auto;
+	}
+
+	/* each tab fills the full 60px bar height, well clear of the 44px tap-target floor */
+	.tabbar a {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 3px;
+		text-decoration: none;
+		color: var(--ink-soft);
+		font-size: 0.62rem;
+		font-weight: 600;
+	}
+
+	.tabbar a[aria-current='page'] {
 		color: var(--ink);
-		box-shadow: inset 0 -2px 0 var(--gold-text);
+	}
+
+	.tab-underline {
+		width: 16px;
+		height: 2px;
+		border-radius: 2px;
+		background: transparent;
+	}
+
+	.tabbar a[aria-current='page'] .tab-underline {
+		background: var(--gold-text);
 	}
 
 	.offline-note {
