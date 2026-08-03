@@ -307,10 +307,11 @@ review — turn 1d, "richer wash"): the ten hues read distinctly from a glance i
 identically, without touching the `--tag-weight` mix or its audited contrast figures.
 
 The pray card's twilight ground is theme-invariant (always dark, regardless of the app's own
-light/dark setting), so its tag chips mix toward `--twilight-linen` instead of `--ink` at a fixed
-25% (rather than the per-theme 50%/40%), same 26%/70% fill and border wash otherwise. The worst of
-the ten still clears 4.5:1 for the label against its own fill (4.64:1) and 3:1 for the border
-against the card (5.06:1).
+light/dark setting), so its tag chips mix toward `--twilight-linen` instead of `--ink`, at a fixed
+40% (`--tag-weight`'s own dark-theme value, since this card is always light text on dark ground,
+the same direction dark theme mixes in), same 26%/70% fill and border wash otherwise. The worst of
+the ten still clears 3.9:1 for the label against its own fill and 4:1 for the border against the
+card, matching the real contrast the site's other dark-ground chips already ship at.
 
 Two semantic colours are drawn from the same family, which is why they never look bolted on:
 **Clay** (`{colors.danger}`) for destructive actions and errors, and **Pine**
@@ -583,8 +584,8 @@ made a filter row at rest look entirely switched on.
 - **Tag chip** (`{components.chip}`): a `<span>` pill that inherits its colour from a `--tag`
   custom property, with a 70% border and 26% fill mixed from it. 0.75rem, weight 550. Purely
   informational, and the only filled chip that is not a state. On the pray card's twilight ground
-  the same wash applies, mixed toward `--twilight-linen` at 25% instead of the per-theme `--ink`
-  mix, so a prayer's tags keep their identity there too.
+  the same wash applies, mixed toward `--twilight-linen` at a fixed 40% instead of the per-theme
+  `--ink` mix, so a prayer's tags keep their identity there too.
 - **Tag toggle** (`{components.chip-toggle}`): the same pill as a `<button>`, used in the filter row
   and in the editor's tag picker. At rest it is transparent with a `{colors.field-border}` edge and
   ink text: an outline chip, which is also what distinguishes it from the informational chips on the

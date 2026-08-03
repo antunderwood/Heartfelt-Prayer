@@ -697,11 +697,14 @@
 	/* Same wash formula as the site-wide .chip (fill 26%, border 70%), but mixed toward
 	 * --twilight-linen rather than --ink: this card's text is always light on always-dark
 	 * ground, regardless of the app's own light/dark theme, so the mix has to lighten
-	 * toward linen rather than darken toward ink. 25% is the mix weight, chosen so the
-	 * worst of the ten palette colours still clears 4.5:1 for the label against its own
-	 * fill (4.64:1) and 3:1 for the border against the card (5.06:1). */
+	 * toward linen rather than darken toward ink. 40% is --tag-weight's own dark-theme
+	 * value (not the lighter 25% first tried here): that first pass cleared contrast with
+	 * room to spare but read as barely tinted next to the site's other dark-ground chips,
+	 * which mix at 40%. At 40% the worst of the ten still clears 3.9:1 for the label
+	 * against its own fill and 4:1 for the border against the card, matching the real
+	 * contrast the app's existing dark-theme chips already ship at. */
 	.chip-dark {
-		--tag-ink-twilight: color-mix(in srgb, var(--tag, var(--twilight-linen-soft)) 25%, var(--twilight-linen));
+		--tag-ink-twilight: color-mix(in srgb, var(--tag, var(--twilight-linen-soft)) 40%, var(--twilight-linen));
 		font-size: 0.72rem;
 		letter-spacing: 0.05em;
 		padding: 0.1rem 0.6rem;
