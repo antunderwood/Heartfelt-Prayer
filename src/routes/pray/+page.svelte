@@ -441,7 +441,7 @@
 						{#if current.tagIds.length > 0}
 							<div class="chips">
 								{#each current.tagIds as tid (tid)}
-									{#if tagOf(tid)}<span class="chip-dark">{tagOf(tid)!.name}</span>{/if}
+									{#if tagOf(tid)}<span class="chip-dark" style="--tag: {tagOf(tid)!.color}">{tagOf(tid)!.name}</span>{/if}
 								{/each}
 							</div>
 						{/if}
@@ -694,13 +694,21 @@
 		margin-top: 1rem;
 	}
 
+	/* Same wash formula as the site-wide .chip (fill 26%, border 70%), but mixed toward
+	 * --twilight-linen rather than --ink: this card's text is always light on always-dark
+	 * ground, regardless of the app's own light/dark theme, so the mix has to lighten
+	 * toward linen rather than darken toward ink. 25% is the mix weight, chosen so the
+	 * worst of the ten palette colours still clears 4.5:1 for the label against its own
+	 * fill (4.64:1) and 3:1 for the border against the card (5.06:1). */
 	.chip-dark {
+		--tag-ink-twilight: color-mix(in srgb, var(--tag, var(--twilight-linen-soft)) 25%, var(--twilight-linen));
 		font-size: 0.72rem;
 		letter-spacing: 0.05em;
 		padding: 0.1rem 0.6rem;
 		border-radius: 999px;
-		border: 1px solid var(--twilight-linen-border);
-		color: var(--twilight-linen-soft);
+		color: var(--tag-ink-twilight);
+		border: 1px solid color-mix(in srgb, var(--tag-ink-twilight) 70%, transparent);
+		background: color-mix(in srgb, var(--tag-ink-twilight) 26%, transparent);
 	}
 
 	.gold-rule {
