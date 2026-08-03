@@ -706,6 +706,7 @@
 	.chip-dark {
 		--tag-ink-twilight: color-mix(in srgb, var(--tag, var(--twilight-linen-soft)) 40%, var(--twilight-linen));
 		font-size: 0.72rem;
+		font-weight: 550;
 		letter-spacing: 0.05em;
 		padding: 0.1rem 0.6rem;
 		border-radius: 999px;
