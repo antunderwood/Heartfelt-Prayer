@@ -92,6 +92,12 @@
 	let answering = $state(false);
 	let note = $state('');
 	let answeredDate = $state(new Date().toISOString().slice(0, 10));
+	/* Editing here, not just at the answer, is what lets a thought caught mid-prayer ("as
+	 * God speaks") get written into the prayer itself, instead of waiting for the list. */
+	let editingPrayer = $state(false);
+	let editTitle = $state('');
+	let editBody = $state('');
+	let editError = $state('');
 	/* Set once a prayer has been marked answered, and held until the person chooses to move
 	 * on. Without it the answer is acknowledged by a 250ms slide to the next card, which is
 	 * indistinguishable from pressing Next: the rarest event in the app given the same
@@ -110,6 +116,9 @@
 		note: string;
 		answeredDate: string;
 		acknowledged: { title: string; note: string; date: string } | null;
+		editingPrayer: boolean;
+		editTitle: string;
+		editBody: string;
 	}
 
 	function saveSession() {
@@ -121,20 +130,26 @@
 			answering,
 			note,
 			answeredDate,
-			acknowledged
+			acknowledged,
+			editingPrayer,
+			editTitle,
+			editBody
 		};
 		sessionStorage.setItem(SESSION_KEY, JSON.stringify(saved));
 	}
 
-	/* The half-written answer travels with the session. Only order and idx used to be saved,
-	 * so a person could type two paragraphs about how a prayer was answered, take a call, and
-	 * come back to an empty textarea: the most considered moment in the app, lost to an
-	 * interruption the app already knew how to survive. */
+	/* The half-written answer (or edit) travels with the session. Only order and idx used to
+	 * be saved, so a person could type two paragraphs about how a prayer was answered, take a
+	 * call, and come back to an empty textarea: the most considered moment in the app, lost
+	 * to an interruption the app already knew how to survive. */
 	$effect(() => {
 		void note;
 		void answering;
 		void answeredDate;
 		void acknowledged;
+		void editingPrayer;
+		void editTitle;
+		void editBody;
 		saveSession();
 	});
 
@@ -154,7 +169,10 @@
 				answering: saved.answering ?? false,
 				note: saved.note ?? '',
 				answeredDate: saved.answeredDate ?? new Date().toISOString().slice(0, 10),
-				acknowledged: saved.acknowledged ?? null
+				acknowledged: saved.acknowledged ?? null,
+				editingPrayer: saved.editingPrayer ?? false,
+				editTitle: saved.editTitle ?? '',
+				editBody: saved.editBody ?? ''
 			};
 		} catch {
 			return null; // unparseable or storage blocked: just start the session fresh
@@ -189,6 +207,9 @@
 			note = resumed.note;
 			answeredDate = resumed.answeredDate;
 			acknowledged = resumed.acknowledged;
+			editingPrayer = resumed.editingPrayer;
+			editTitle = resumed.editTitle;
+			editBody = resumed.editBody;
 			builtFor = key;
 			return;
 		}
@@ -244,12 +265,14 @@
 	function next() {
 		if (idx < order.length) idx += 1;
 		answering = false;
+		editingPrayer = false;
 		saveSession();
 	}
 
 	function prev() {
 		if (idx > 0) idx -= 1;
 		answering = false;
+		editingPrayer = false;
 		saveSession();
 	}
 
@@ -273,13 +296,35 @@
 		next();
 	}
 
+	function startEdit(p: Prayer) {
+		editTitle = p.content.title;
+		editBody = p.content.body;
+		editError = '';
+		editingPrayer = true;
+	}
+
+	async function saveEdit(p: Prayer) {
+		const title = editTitle.trim();
+		if (!title) {
+			editError = 'Give the prayer a title.';
+			return;
+		}
+		try {
+			await updatePrayer(p.id, { content: { ...p.content, title, body: editBody.trim() } });
+			editingPrayer = false;
+		} catch {
+			// not a connection problem: a lost connection queues the write instead of failing
+			editError = 'Could not save that. Nothing was lost, so try again.';
+		}
+	}
+
 	/* Arrows only, and only when the focus is on the page itself. Bound on window this used to
 	 * fire while the focus sat on a control: Space on "Mark as answered" ran next() on keydown
 	 * and then the button's own click on keyup, so the note was written about one prayer and
 	 * committed to the following one. Arrows inside the music select and volume slider moved
 	 * the session too. */
 	function onKey(e: KeyboardEvent) {
-		if (!inSession || answering || acknowledged) return;
+		if (!inSession || answering || editingPrayer || acknowledged) return;
 		if ((e.target as HTMLElement | null)?.closest('button, select, input, textarea, a')) return;
 		if (e.key === 'ArrowRight') {
 			e.preventDefault();
@@ -304,7 +349,7 @@
 		touchAt = e.timeStamp;
 	}
 	function pointerUp(e: PointerEvent) {
-		if (touchX === null || answering) return;
+		if (touchX === null || answering || editingPrayer) return;
 		const dx = e.clientX - touchX;
 		const dy = e.clientY - touchY;
 		touchX = null;
@@ -463,16 +508,31 @@
 						<button class="on-dark quiet-dark" onclick={() => (answering = false)}>Cancel</button>
 					</div>
 				</div>
+			{:else if editingPrayer}
+				<div class="answer-form">
+					<label class="on-dark-label" for="e-title">Title</label>
+					<input id="e-title" type="text" bind:value={editTitle} maxlength="200" />
+					<label class="on-dark-label" for="e-body">Prayer</label>
+					<textarea id="e-body" bind:value={editBody} maxlength="10000"></textarea>
+					{#if editError}<p class="on-dark-error" role="alert">{editError}</p>{/if}
+					<div class="btns">
+						<button class="on-dark" onclick={() => current && saveEdit(current)}>Save</button>
+						<button class="on-dark quiet-dark" onclick={() => (editingPrayer = false)}>Cancel</button>
+					</div>
+				</div>
 			{:else}
 				<div class="controls">
 					<!-- moving through the prayers is what happens on every card, so it leads and
-					     sits nearest the thumb; marking one answered is rare and irreversible, so
-					     it no longer takes the full-width gold fill it used to have -->
+					     sits nearest the thumb; editing or marking one answered are rarer, so
+					     neither takes the full-width gold fill Next used to have -->
 					<div class="nav-row">
 						<button class="on-dark quiet-dark" onclick={prev} disabled={idx === 0}>Previous</button>
 						<button class="on-dark" onclick={next}>{idx === order.length - 1 ? 'Finish' : 'Next'}</button>
 					</div>
-					<button class="on-dark quiet-dark full-width" onclick={startAnswer}>Mark as answered</button>
+					<div class="nav-row">
+						<button class="on-dark quiet-dark" onclick={() => current && startEdit(current)}>Edit</button>
+						<button class="on-dark quiet-dark" onclick={startAnswer}>Mark as answered</button>
+					</div>
 				</div>
 			{/if}
 		</div>
@@ -607,6 +667,11 @@
 		--twilight-linen-border: #f6f4ee66;
 		--twilight-gold-border: #d4a04966;
 		--twilight-shadow: #23294640;
+		/* The app's own --danger flips per theme (dark theme's is legible here, light
+		 * theme's measures 2.5:1 against this always-dark ground), so it can't be reused
+		 * directly. Dark theme's value already clears 5.36:1 here, pinned as its own
+		 * constant for the same reason the other twilight-* tokens are. */
+		--twilight-danger: #d98b78;
 
 		background: var(--twilight-ink);
 		color: var(--twilight-linen);
@@ -728,10 +793,6 @@
 		gap: 0.6rem;
 	}
 
-	.full-width {
-		width: 100%;
-	}
-
 	.nav-row {
 		display: flex;
 		justify-content: space-between;
@@ -756,6 +817,12 @@
 
 	.on-dark-label {
 		color: var(--twilight-linen-soft);
+	}
+
+	.on-dark-error {
+		color: var(--twilight-danger);
+		font-size: 0.9rem;
+		margin: 0.75rem 0 0;
 	}
 
 	.answer-form textarea,
