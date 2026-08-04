@@ -92,6 +92,16 @@
 	box-sizing: border-box;
 }
 
+/* The viewport scrolls with html's overflow, not body's: body alone left this scrollable
+ * sideways in every browser tested. Backstop, not the fix: this has already been the
+ * symptom of two separate layout bugs (a wrapping nav, an unconstrained wordmark) at large
+ * system text sizes. Neither should recur, but a page that can be dragged sideways is a
+ * worse failure than one that just clips something, so nothing gets to make the page wider
+ * than the viewport again. */
+html {
+	overflow-x: hidden;
+}
+
 body {
 	margin: 0;
 	background: var(--linen);
@@ -106,6 +116,7 @@ body {
 	 * only governs native scrolling/panning, not that navigation gesture; it's what let the
 	 * OS win over the pray page's own swipe-to-advance handler. */
 	overscroll-behavior-x: none;
+	overflow-x: hidden;
 }
 
 h1,

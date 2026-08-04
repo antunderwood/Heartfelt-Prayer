@@ -212,15 +212,18 @@
 		text-decoration: none;
 	}
 
+	/* Pixels, not rem: a brand mark, not reading content, so it holds its size against the
+	 * header icons (pinned to the corner in .header-icons below, out of the wordmark's own
+	 * layout flow) regardless of the device's system text-size setting. Left to scale with
+	 * everything else, a large enough setting eventually grows it into the icons no matter
+	 * how the icons themselves are placed, since both are trying to occupy the same header
+	 * row. Every other font-size in the app is still in rem and scales as it should; this is
+	 * the one deliberate exception. */
 	header .wordmark {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.5rem;
-		/* lets the wordmark shrink and truncate instead of forcing the icon row onto its
-		 * own line, which is what a larger system text size did here: header-top has no
-		 * room to spare, and a flex child's default min-width is its content's full width */
-		min-width: 0;
-		flex-shrink: 1;
+		gap: 8px;
+		font-size: 24px;
 	}
 
 	header .wordmark img {
@@ -229,10 +232,7 @@
 	}
 
 	.wordmark-text {
-		overflow: hidden;
-		text-overflow: ellipsis;
 		white-space: nowrap;
-		min-width: 0;
 	}
 
 	.actions {
@@ -261,6 +261,7 @@
 	}
 
 	header {
+		position: relative;
 		padding: 0.35rem 0 0.6rem;
 		border-bottom: 1px solid var(--rule);
 		margin-bottom: 0.9rem;
@@ -268,19 +269,24 @@
 
 	.header-top {
 		display: flex;
-		flex-wrap: nowrap;
 		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem 0.25rem;
+		min-height: 2.75rem;
 	}
 
-	/* No gap between icons: each is already a 44px tap target with its own padding, so a
-	 * visible gap here was pure space given away, not breathing room the tap targets need. */
+	/* Out of the wordmark's flex flow entirely, not just squeezed alongside it: shrinking
+	 * gaps only ever bought a few more percent of system text scale before the title
+	 * truncated again, because the icons were still claiming their own width from the same
+	 * row. Pinned to the corner instead, the wordmark is free to grow to its own natural
+	 * width, which (even at very large text sizes) stays well short of the row's full
+	 * width, so it has no reason to compete with the icons for room at all. */
 	.header-icons {
+		position: absolute;
+		top: 50%;
+		right: 0;
+		transform: translateY(-50%);
 		display: flex;
 		align-items: center;
 		gap: 0;
-		flex-shrink: 0;
 	}
 
 	.header-icons .icon {
