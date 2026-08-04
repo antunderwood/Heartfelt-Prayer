@@ -793,6 +793,14 @@
 		gap: 0.6rem;
 	}
 
+	/* Smaller label, same 44px floor: the buttons themselves were never the point of this
+	 * card, and at the global control size (0.9rem) "Mark as answered" wrapped to two lines
+	 * and read as loud as the prayer above it. Drops to the label step (0.85rem, DESIGN.md's
+	 * typography scale) instead of an arbitrary value; min-height still holds the tap target. */
+	.controls button {
+		font-size: 0.85rem;
+	}
+
 	.nav-row {
 		display: flex;
 		justify-content: space-between;
