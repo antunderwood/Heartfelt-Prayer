@@ -102,7 +102,7 @@
 			<div class="header-top">
 				<a class="wordmark" href="/">
 					<img src="/icons/icon-192.png" alt="" width="28" height="28" />
-					Heartfelt
+					<span class="wordmark-text">Heartfelt</span>
 				</a>
 				<div class="header-icons">
 					<a
@@ -250,10 +250,23 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.5rem;
+		/* lets the wordmark shrink and truncate instead of forcing the icon row onto its
+		 * own line, which is what a larger system text size did here: header-top has no
+		 * room to spare, and a flex child's default min-width is its content's full width */
+		min-width: 0;
+		flex-shrink: 1;
 	}
 
 	header .wordmark img {
 		display: block;
+		flex-shrink: 0;
+	}
+
+	.wordmark-text {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		min-width: 0;
 	}
 
 	.actions {
@@ -289,16 +302,17 @@
 
 	.header-top {
 		display: flex;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.5rem 1rem;
+		gap: 0.5rem 0.6rem;
 	}
 
 	.header-icons {
 		display: flex;
 		align-items: center;
-		gap: 0.35rem;
+		gap: 0.15rem;
+		flex-shrink: 0;
 	}
 
 	.header-icons .icon {
