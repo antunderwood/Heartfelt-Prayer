@@ -5,7 +5,8 @@ import com.getcapacitor.BridgeActivity
 
 class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        registerPlugin(KeystorePlugin::class.java) // must precede super.onCreate
+        registerPlugin(KeystorePlugin::class.java) // plugins must register before super.onCreate
+        registerPlugin(CachePlugin::class.java)
         super.onCreate(savedInstanceState)
     }
 }

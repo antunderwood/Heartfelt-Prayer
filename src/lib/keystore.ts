@@ -1,14 +1,12 @@
 import { b64 } from './base64';
 import { getAccountKeyRaw } from './crypto';
+import { nativePlugin } from './nativeplugin';
 
 /* Android shell only (ADR 0002): the Capacitor plugin wraps the Account key with the Keystore for
  * the Auto service. In a plain browser there is no bridge, so every call is a no-op. */
 type Bridge = { store(o: { key: string }): Promise<void>; wipe(): Promise<void> };
 
-function bridge(): Bridge | undefined {
-	return (globalThis as { Capacitor?: { Plugins?: { HeartfeltKeystore?: Bridge } } }).Capacitor
-		?.Plugins?.HeartfeltKeystore;
-}
+const bridge = () => nativePlugin<Bridge>('HeartfeltKeystore');
 
 export const hasKeystore = (): boolean => !!bridge();
 

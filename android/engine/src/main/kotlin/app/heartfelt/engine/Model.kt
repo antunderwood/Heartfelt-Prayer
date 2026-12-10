@@ -18,6 +18,14 @@ data class CachedPrayer(
     val archived: Boolean,
 )
 
+/** A Tag or Set as cached: its name is still ciphertext. [position] is 0 for tags. */
+data class CachedName(val id: String, val nameCt: String, val position: Int = 0)
+
+/** Throws on a tampered, corrupt or wrong-key name. */
+fun interface NameDecryptor {
+    fun decryptName(nameCt: String): String
+}
+
 data class TagLink(val prayerId: String, val tagId: String)
 data class SetLink(val setId: String, val prayerId: String, val position: Int)
 
@@ -38,6 +46,12 @@ data class SessionCache(
     /** Reading section prefs, as on the web: type to enabled, missing means enabled. */
     val readingPrefs: Map<String, Boolean> = emptyMap(),
     val dailyReading: DailyReading? = null,
+    /** Date (yyyy-MM-dd, as the web sent it) that [dailyReading] belongs to. */
+    val readingDate: String? = null,
+    val tags: List<CachedName> = emptyList(),
+    val sets: List<CachedName> = emptyList(),
+    /** Epoch millis the phone last refreshed this cache; null when built by hand. */
+    val syncedAt: Long? = null,
 )
 
 sealed interface Source {
