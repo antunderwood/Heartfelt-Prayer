@@ -2,7 +2,7 @@
 // NOT yet built by CI; first verified by whoever opens android/ in Android Studio (ticket #5 grows it).
 plugins {
     id("com.android.application") version "8.7.3"
-    kotlin("android") version "2.0.21"
+    kotlin("android") version "2.1.21"
 }
 
 android {
