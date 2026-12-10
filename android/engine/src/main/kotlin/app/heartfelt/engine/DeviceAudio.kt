@@ -1,0 +1,70 @@
+package app.heartfelt.engine
+
+import kotlin.random.Random
+import org.json.JSONObject
+
+/** Per-device settings mirrored from the phone UI (src/lib/devicesettings.ts). */
+data class DeviceSettings(
+    val pacing: Pacing = Pacing.Timed,
+    val titlesOnly: Boolean = false,
+    val musicOn: Boolean = false,
+    val musicShuffle: Boolean = false,
+    val musicTrack: String = TRACKS.first(),
+) {
+    fun toSessionSettings(shuffle: Boolean = false) = SessionSettings(pacing, titlesOnly, shuffle)
+
+    companion object {
+        /** Bundled tracks, 1.m4a to 9.m4a, the same files the web player uses. */
+        val TRACKS: List<String> = (1..9).map { "$it.m4a" }
+
+        /** Anything unreadable or unknown falls back to the defaults, field by field. */
+        fun parse(json: String?): DeviceSettings {
+            val o = try { JSONObject(json ?: return DeviceSettings()) } catch (e: Exception) { return DeviceSettings() }
+            return DeviceSettings(
+                pacing = if (o.optString("pacing") == "manual") Pacing.Manual else Pacing.Timed,
+                titlesOnly = o.optBoolean("titlesOnly", false),
+                musicOn = o.optBoolean("musicOn", false),
+                musicShuffle = o.optBoolean("musicShuffle", false),
+                musicTrack = o.optString("musicTrack").takeIf { it in TRACKS } ?: TRACKS.first(),
+            )
+        }
+    }
+}
+
+enum class FocusChange { Gain, Loss, LossTransient, LossTransientCanDuck }
+enum class FocusAction { None, Pause, Resume }
+
+/**
+ * Calls and navigation prompts interrupt politely: pause on any loss, resume on gain, but only if
+ * the interruption (not the person) paused us, and never after another app took focus for good.
+ */
+class FocusPolicy {
+    private var pausedByFocus = false
+
+    fun onChange(change: FocusChange, playing: Boolean): FocusAction = when (change) {
+        FocusChange.Loss -> { pausedByFocus = false; if (playing) FocusAction.Pause else FocusAction.None }
+        FocusChange.LossTransient, FocusChange.LossTransientCanDuck ->
+            if (playing) { pausedByFocus = true; FocusAction.Pause } else FocusAction.None
+        FocusChange.Gain -> if (pausedByFocus) { pausedByFocus = false; FocusAction.Resume } else FocusAction.None
+    }
+
+    /** The person paused or stopped: do not undo that when focus returns. */
+    fun userPaused() { pausedByFocus = false }
+}
+
+object MusicPolicy {
+    const val NORMAL_VOLUME = 0.30f
+    const val DUCKED_VOLUME = 0.10f
+
+    fun volume(speaking: Boolean): Float = if (speaking) DUCKED_VOLUME else NORMAL_VOLUME
+
+    fun shouldPlay(state: PlayerState): Boolean =
+        state == PlayerState.Speaking || state == PlayerState.Pausing || state == PlayerState.AwaitingAdvance
+
+    /** Mirrors the web player: next in order, wrapping, or random when shuffling (never the same track twice running). */
+    fun nextTrack(tracks: List<String>, current: String, shuffle: Boolean, random: Random): String {
+        if (tracks.size <= 1) return tracks.first()
+        val i = tracks.indexOf(current)
+        return if (shuffle) tracks.filter { it != current }.random(random) else tracks[(i + 1) % tracks.size]
+    }
+}
