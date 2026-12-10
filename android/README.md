@@ -10,7 +10,7 @@ Gradle multi-project (`android/settings.gradle.kts`):
 
 ```
 cd android
-gradle test                              # crypto vectors + engine tests, no SDK needed
+./gradlew test                           # crypto vectors + engine tests, no SDK needed
 node tools/gen-vectors.mjs               # regenerate crypto/src/test/resources/vectors.json (synthetic data; needs network for npx esbuild)
 ```
 
