@@ -15,6 +15,7 @@
 		setReadingSectionEnabled
 	} from '$lib/stores';
 	import { READING_SECTIONS, dailyReadingMode, isSectionEnabled, type DailyReadingMode } from '$lib/prefs';
+	import { hasKeystore, wipeNativeKey } from '$lib/keystore';
 	import { theme, setTheme, type Theme } from '$lib/theme';
 
 	const DAILY_READING_OPTIONS: { mode: DailyReadingMode; label: string }[] = [
@@ -145,6 +146,11 @@
 		On: your prayers open without a password on this device. Off: the key is held in memory only
 		and you re-enter your password whenever the app reloads.
 	</p>
+	{#if hasKeystore()}
+		<button type="button" class="secondary" onclick={() => wipeNativeKey()}>
+			Remove key from Android Auto
+		</button>
+	{/if}
 </div>
 
 <div class="card block">
