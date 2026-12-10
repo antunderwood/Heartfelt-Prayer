@@ -1,3 +1,4 @@
+import { storeKeyNatively, wipeNativeKey } from './keystore';
 import { get, writable } from 'svelte/store';
 import { api, ApiError } from './api';
 import {
@@ -264,6 +265,7 @@ export async function login(email: string, password: string, keepUnlocked: boole
 		keepUnlocked,
 		...(keepUnlocked ? { akRaw: b64(getAccountKeyRaw()) } : {})
 	});
+	await storeKeyNatively();
 	authState.set('unlocked');
 	await loadData();
 }
@@ -312,6 +314,7 @@ export async function logout(): Promise<void> {
 		// clearing local state matters more than the server call
 	}
 	clearKeys();
+	await wipeNativeKey();
 	await idbClear();
 	prayers.set([]);
 	tags.set([]);
