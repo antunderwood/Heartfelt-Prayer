@@ -168,11 +168,14 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title ?: "Heartfelt")
                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Heartfelt")
+                .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, artwork) // the car's now-playing picture
                 .build()
         )
         // Music sits under the voice: duck while speaking, lift in the pauses.
         if (settings.musicOn) music.setVolume(MusicPolicy.volume(state == PlayerState.Speaking))
     }
+
+    private val artwork by lazy { android.graphics.BitmapFactory.decodeResource(resources, R.drawable.artwork) }
 
     // ---- audio focus: calls and navigation prompts interrupt, the session resumes ----
 
