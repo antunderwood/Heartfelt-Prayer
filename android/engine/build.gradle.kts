@@ -1,7 +1,7 @@
 // Spoken session engine: plain JVM, no Android types, no dependency on the crypto module
 // (decryption is injected), so it is testable anywhere.
 plugins {
-    kotlin("jvm") version "2.0.21"
+    kotlin("jvm") version "2.1.21"
 }
 
 repositories { mavenCentral() }
