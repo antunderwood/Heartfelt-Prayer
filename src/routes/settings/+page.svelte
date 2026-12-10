@@ -16,6 +16,14 @@
 	} from '$lib/stores';
 	import { READING_SECTIONS, dailyReadingMode, isSectionEnabled, type DailyReadingMode } from '$lib/prefs';
 	import { hasKeystore, wipeNativeKey } from '$lib/keystore';
+	import { TRACKS, validTrack } from '$lib/music';
+	import {
+		PACING_KEY,
+		TITLES_ONLY_KEY,
+		hasDeviceSettings,
+		pushDeviceSettings,
+		type CarPacing
+	} from '$lib/devicesettings';
 	import { theme, setTheme, type Theme } from '$lib/theme';
 
 	const DAILY_READING_OPTIONS: { mode: DailyReadingMode; label: string }[] = [
@@ -35,6 +43,9 @@
 	// per device, like the theme override (ssr is off, so localStorage is safe here)
 	let musicAuto = $state(localStorage.getItem('musicAuto') === '1');
 	let musicShuffle = $state(localStorage.getItem('musicShuffle') === '1');
+	let musicTrack = $state(validTrack(localStorage.getItem('musicTrack')));
+	let carPacing = $state<CarPacing>(localStorage.getItem(PACING_KEY) === 'manual' ? 'manual' : 'timed');
+	let carTitlesOnly = $state(localStorage.getItem(TITLES_ONLY_KEY) === '1');
 	let oldPw = $state('');
 	let newPw = $state('');
 	let confirmPw = $state('');
@@ -69,12 +80,34 @@
 		musicAuto = !musicAuto;
 		localStorage.setItem('musicAuto', musicAuto ? '1' : '0');
 		note(musicAuto ? 'Music will start with a session.' : 'Music will wait for you to start it.');
+		pushDeviceSettings();
 	}
 
 	function toggleMusicShuffle() {
 		musicShuffle = !musicShuffle;
 		localStorage.setItem('musicShuffle', musicShuffle ? '1' : '0');
 		note(musicShuffle ? 'Tracks will shuffle.' : 'Tracks will play in order.');
+		pushDeviceSettings();
+	}
+
+	function chooseTrack() {
+		localStorage.setItem('musicTrack', musicTrack);
+		note('Music track saved.');
+		pushDeviceSettings();
+	}
+
+	function choosePacing(p: CarPacing) {
+		carPacing = p;
+		localStorage.setItem(PACING_KEY, p);
+		note(p === 'manual' ? 'In the car, you will move on with next and previous.' : 'In the car, a pause will follow each prayer.');
+		pushDeviceSettings();
+	}
+
+	function toggleTitlesOnly() {
+		carTitlesOnly = !carTitlesOnly;
+		localStorage.setItem(TITLES_ONLY_KEY, carTitlesOnly ? '1' : '0');
+		note(carTitlesOnly ? 'The car will read titles only.' : 'The car will read full prayers.');
+		pushDeviceSettings();
 	}
 
 	async function submitPassword(e: SubmitEvent) {
@@ -187,10 +220,45 @@
 			Shuffle tracks
 		</label>
 	</fieldset>
+	<label class="field">
+		Track
+		<select bind:value={musicTrack} onchange={chooseTrack}>
+			{#each TRACKS as t (t.file)}
+				<option value={t.file}>{t.name}</option>
+			{/each}
+		</select>
+	</label>
 	<p class="muted small">
 		Either way, the player on the Pray page can start or stop the music during any session.
 	</p>
 </div>
+
+{#if hasDeviceSettings()}
+	<div class="card block">
+		<h2>Android Auto</h2>
+		<fieldset>
+			<legend class="muted small reading-legend">Moving between prayers:</legend>
+			<label class="check">
+				<input type="radio" name="pacing" checked={carPacing === 'timed'} onchange={() => choosePacing('timed')} />
+				A pause after each prayer, longer for longer prayers
+			</label>
+			<label class="check">
+				<input type="radio" name="pacing" checked={carPacing === 'manual'} onchange={() => choosePacing('manual')} />
+				Wait for me to press next
+			</label>
+		</fieldset>
+		<fieldset>
+			<legend class="sr-only">Passengers</legend>
+			<label class="check">
+				<input type="checkbox" checked={carTitlesOnly} onchange={toggleTitlesOnly} />
+				Read titles only, so passengers do not hear your prayers
+			</label>
+		</fieldset>
+		<p class="muted small">
+			Music in the car follows the settings above. These choices are for this phone and car only.
+		</p>
+	</div>
+{/if}
 
 <div class="card block">
 	<h2>Daily reading</h2>
@@ -292,6 +360,12 @@
 <ConfirmDialog bind:ask />
 
 <style>
+	.field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		margin-top: 0.75rem;
+	}
 	h1 {
 		font-size: 1.6rem;
 		margin-bottom: 0.35rem;

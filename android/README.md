@@ -28,6 +28,32 @@ adb shell am start -n app.heartfelt/.MainActivity
 
 CI (`.github/workflows/android.yml`) runs `gradle test` on every push and pull request touching `android/`.
 
+## Android Auto
+
+`HeartfeltMediaService` (`app`) is a `MediaBrowserServiceCompat` that Android Auto lists as a media app. It works with the phone
+app closed and offline: the Account key comes from the Keystore (`KeyVault`), the ciphertext cache from `CacheStore`, and each
+prayer is decrypted only as it is spoken, then read by the on-device TTS voice (`TtsSpeaker`).
+
+Tested on a plain JVM (`engine`): `BrowseTree` (Pray-page groupings, messages when not signed in or empty), `SessionPlayer`
+(speak, pause, next/previous, manual vs timed pacing), `DeviceSettings`, `FocusPolicy` (calls and navigation pause then resume),
+`MusicPolicy` (ducking, track advance). The Android glue (`HeartfeltMediaService`, `TtsSpeaker`, `MusicPlayer`, plugins) is thin.
+
+Music tracks are the web app's own `static/music/*.m4a`, copied into the APK assets at build time.
+
+The phone UI mirrors per-device settings (pacing, titles only, music on/shuffle/track) to the `HeartfeltSettings` plugin
+(`src/lib/devicesettings.ts`); the service reads them when a session starts.
+
+Try it in the Desktop Head Unit:
+
+```
+cd android && ./gradlew :app:installDebug
+# phone: Android Auto > developer settings > Start head unit server (enable Unknown sources for sideloaded builds)
+adb forward tcp:5277 tcp:5277
+$ANDROID_HOME/extras/google/auto/desktop-head-unit
+```
+
+Open Heartfelt on the phone once, signed in and online, so the key and cache are in place. Then pick Heartfelt in the car's media apps.
+
 ## Crypto
 
 Proves ADR 0001: `HeartfeltCrypto.kt` uses only `HmacSHA256` and `AES/GCM/NoPadding` from `javax.crypto`

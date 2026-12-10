@@ -1,0 +1,256 @@
+package app.heartfelt
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.support.v4.media.MediaBrowserCompat
+import android.support.v4.media.MediaBrowserCompat.MediaItem
+import android.support.v4.media.MediaDescriptionCompat
+import android.support.v4.media.MediaMetadataCompat
+import android.support.v4.media.session.MediaSessionCompat
+import android.support.v4.media.session.PlaybackStateCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import androidx.media.AudioAttributesCompat
+import androidx.media.AudioFocusRequestCompat
+import androidx.media.AudioManagerCompat
+import androidx.media.MediaBrowserServiceCompat
+import app.heartfelt.crypto.HeartfeltCrypto
+import app.heartfelt.engine.*
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+/**
+ * Android Auto entry point (ADR 0002). Browses and speaks prayers from the ciphertext cache with the
+ * phone app closed: keys come from the Keystore, text is decrypted one prayer at a time as it is spoken.
+ */
+class HeartfeltMediaService : MediaBrowserServiceCompat() {
+    private lateinit var session: MediaSessionCompat
+    private lateinit var tts: TtsSpeaker
+    private lateinit var music: MusicPlayer
+    private lateinit var player: SessionPlayer
+    private lateinit var audio: AudioManager
+    private val focusPolicy = FocusPolicy()
+    private var focusRequest: AudioFocusRequestCompat? = null
+    private var settings = DeviceSettings()
+    private var title: String? = null
+    private var foregrounded = false
+
+    override fun onCreate() {
+        super.onCreate()
+        audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        tts = TtsSpeaker(this)
+        music = MusicPlayer(this)
+        player = SessionPlayer(tts, HandlerScheduler()) { state, t -> onPlayerState(state, t) }
+        session = MediaSessionCompat(this, "Heartfelt").apply {
+            setCallback(callback)
+            setSessionActivity(PendingIntent.getActivity(this@HeartfeltMediaService, 0, Intent(this@HeartfeltMediaService, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            isActive = true
+        }
+        sessionToken = session.sessionToken
+        publish(PlayerState.Idle)
+    }
+
+    override fun onDestroy() {
+        player.stop()
+        music.stop()
+        tts.shutdown()
+        session.release()
+        super.onDestroy()
+    }
+
+    // ---- browsing ----
+
+    override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot? =
+        if (callerAllowed(clientPackageName, clientUid)) BrowserRoot(BrowseTree.ROOT, null) else null
+
+    /** Set and Tag names are private, so only this app, the system and the car host may browse. */
+    private fun callerAllowed(pkg: String, uid: Int): Boolean {
+        if (uid == Process.myUid() || uid == Process.SYSTEM_UID) return true
+        return pkg in ALLOWED_CALLERS && packageManager.getPackagesForUid(uid)?.contains(pkg) == true
+    }
+
+    override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaItem>>) {
+        val nodes = buildTree().children(parentId).orEmpty()
+        result.sendResult(nodes.map { n ->
+            val d = MediaDescriptionCompat.Builder().setMediaId(n.id).setTitle(n.title).build()
+            MediaItem(d, (if (n.playable) MediaItem.FLAG_PLAYABLE else 0) or (if (n.browsable) MediaItem.FLAG_BROWSABLE else 0))
+        }.toMutableList())
+    }
+
+    private fun today() = LocalDate.now(ZoneOffset.UTC).toString() // same UTC date the web asks /api/reading for
+
+    private fun buildTree(): BrowseTree {
+        val key = runCatching { KeyVault.load(this) }.getOrNull()
+        val names = key?.let { k -> NameDecryptor { HeartfeltCrypto.decryptName(k, it) } }
+        return BrowseTree(cacheStore(this).load()?.forDate(today()), names)
+    }
+
+    // ---- playing ----
+
+    private val callback = object : MediaSessionCompat.Callback() {
+        override fun onPlayFromMediaId(mediaId: String, extras: Bundle?) = startRequest(buildTree().resolve(mediaId))
+        override fun onPlayFromSearch(query: String?, extras: Bundle?) = startRequest(buildTree().resolve("all"))
+        override fun onPlay() {
+            when (player.state) {
+                PlayerState.Paused -> if (requestFocus()) player.resume()
+                PlayerState.AwaitingAdvance -> player.next() // in manual mode, play means "carry on"
+                PlayerState.Idle, PlayerState.Finished -> startRequest(buildTree().resolve("all"))
+                else -> {}
+            }
+        }
+        override fun onPause() { focusPolicy.userPaused(); player.pause() }
+        override fun onStop() { focusPolicy.userPaused(); player.stop(); abandonFocus() }
+        override fun onSkipToNext() = player.next()
+        override fun onSkipToPrevious() = player.previous()
+    }
+
+    private fun startRequest(request: PlayRequest?) {
+        if (request == null) return
+        settings = deviceSettings(this)
+        if (!requestFocus()) return
+        when (request) {
+            is PlayRequest.Notice -> player.startNotice(request.text)
+            is PlayRequest.Pray -> {
+                val cache = cacheStore(this).load()?.forDate(today())
+                if (cache == null) return player.startNotice(NOTICE_NEEDS_SYNC)
+                val decryptor = PrayerDecryptor { dek, ct ->
+                    val key = checkNotNull(KeyVault.load(this)) { "no key" }
+                    val c = HeartfeltCrypto.decryptContent(key, dek, ct)
+                    PrayerText(c.title, c.body)
+                }
+                player.start(SpokenSessionEngine(decryptor).open(cache, request.source, settings.toSessionSettings(request.shuffle)))
+            }
+        }
+    }
+
+    private fun onPlayerState(state: PlayerState, unitTitle: String?) {
+        title = unitTitle
+        publish(state)
+        when {
+            MusicPolicy.shouldPlay(state) -> {
+                if (settings.musicOn) music.play(settings.musicTrack, settings.musicShuffle, MusicPolicy.volume(state == PlayerState.Speaking))
+                goForeground()
+            }
+            state == PlayerState.Paused -> music.pause()
+            else -> { // Idle or Finished
+                music.stop()
+                abandonFocus()
+                leaveForeground()
+            }
+        }
+    }
+
+    private fun publish(state: PlayerState) {
+        val playing = state == PlayerState.Speaking || state == PlayerState.Pausing
+        val code = when (state) {
+            PlayerState.Idle -> PlaybackStateCompat.STATE_NONE
+            PlayerState.Finished -> PlaybackStateCompat.STATE_STOPPED
+            PlayerState.Paused, PlayerState.AwaitingAdvance -> PlaybackStateCompat.STATE_PAUSED
+            else -> PlaybackStateCompat.STATE_PLAYING
+        }
+        val actions = PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_PLAY_PAUSE or
+            PlaybackStateCompat.ACTION_STOP or PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or
+            PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID or PlaybackStateCompat.ACTION_PLAY_FROM_SEARCH
+        session.setPlaybackState(
+            PlaybackStateCompat.Builder().setActions(actions)
+                .setState(code, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, if (playing) 1f else 0f).build()
+        )
+        session.setMetadata(
+            MediaMetadataCompat.Builder()
+                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title ?: "Heartfelt")
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Heartfelt")
+                .build()
+        )
+        // Music sits under the voice: duck while speaking, lift in the pauses.
+        if (settings.musicOn) music.setVolume(MusicPolicy.volume(state == PlayerState.Speaking))
+    }
+
+    // ---- audio focus: calls and navigation prompts interrupt, the session resumes ----
+
+    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        val c = when (change) {
+            AudioManager.AUDIOFOCUS_GAIN -> FocusChange.Gain
+            AudioManager.AUDIOFOCUS_LOSS -> FocusChange.Loss
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> FocusChange.LossTransient
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> FocusChange.LossTransientCanDuck
+            else -> return@OnAudioFocusChangeListener
+        }
+        when (focusPolicy.onChange(c, playing = MusicPolicy.shouldPlay(player.state))) {
+            FocusAction.Pause -> player.pause()
+            FocusAction.Resume -> player.resume()
+            FocusAction.None -> {}
+        }
+    }
+
+    private fun requestFocus(): Boolean {
+        val request = focusRequest ?: AudioFocusRequestCompat.Builder(AudioManagerCompat.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(
+                AudioAttributesCompat.Builder().setUsage(AudioAttributesCompat.USAGE_MEDIA)
+                    .setContentType(AudioAttributesCompat.CONTENT_TYPE_SPEECH).build()
+            )
+            .setWillPauseWhenDucked(true) // we pause for navigation prompts rather than talk over them
+            .setOnAudioFocusChangeListener(focusListener, Handler(Looper.getMainLooper()))
+            .build().also { focusRequest = it }
+        return AudioManagerCompat.requestAudioFocus(audio, request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    }
+
+    private fun abandonFocus() {
+        focusRequest?.let { AudioManagerCompat.abandonAudioFocusRequest(audio, it) }
+        focusRequest = null
+    }
+
+    // ---- foreground service, so the voice survives the phone screen turning off ----
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startForeground(NOTIFICATION_ID, notification())
+        return START_NOT_STICKY
+    }
+
+    private fun goForeground() {
+        if (foregrounded) return
+        foregrounded = true
+        ContextCompat.startForegroundService(this, Intent(this, HeartfeltMediaService::class.java))
+    }
+
+    private fun leaveForeground() {
+        if (!foregrounded) return
+        foregrounded = false
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    /** Generic text on purpose: prayer titles must not show on a lock screen. */
+    private fun notification(): Notification {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Praying", NotificationManager.IMPORTANCE_LOW))
+        return NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Heartfelt")
+            .setContentText("Praying")
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setOngoing(true)
+            .setContentIntent(session.controller.sessionActivity)
+            .setStyle(androidx.media.app.NotificationCompat.MediaStyle().setMediaSession(session.sessionToken))
+            .build()
+    }
+
+    private companion object {
+        const val CHANNEL = "playback"
+        const val NOTIFICATION_ID = 1
+        val ALLOWED_CALLERS = setOf(
+            "com.google.android.projection.gearhead", // Android Auto, and the Desktop Head Unit
+            "com.android.systemui",
+            "com.google.android.googlequicksearchbox", // Assistant
+            "com.google.android.mediasimulator", // Media Controller Test app, for development
+        )
+    }
+}
