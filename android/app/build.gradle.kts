@@ -1,8 +1,8 @@
 // Stub Android app module. Only included when an Android SDK is present (see settings.gradle.kts).
 // Capacitor shell over the live site (ADR 0002). server.url lives in src/main/assets/capacitor.config.json.
 plugins {
-    id("com.android.application") version "8.13.0"
-    kotlin("android") version "2.1.21"
+    id("com.android.application")
+    kotlin("android")
 }
 
 val musicAssets = layout.buildDirectory.dir("generated/music")
