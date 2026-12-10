@@ -1,6 +1,6 @@
 // Generates synthetic test vectors by running the REAL src/lib/crypto.ts.
 // Usage: node android/tools/gen-vectors.mjs   (needs network once for npx esbuild)
-// Output: android/crypto-spike/src/test/resources/vectors.json
+// Output: android/crypto/src/test/resources/vectors.json
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -71,6 +71,6 @@ const t = dec(out.prayerCases[0].ciphertextB64); t[t.length - 1] ^= 1;
 out.tamperedCiphertextB64 = t.toString('base64');
 out.tamperedWrappedDekB64 = out.prayerCases[0].wrappedDekB64;
 
-const dest = join(root, 'android/crypto-spike/src/test/resources/vectors.json');
+const dest = join(root, 'android/crypto/src/test/resources/vectors.json');
 writeFileSync(dest, JSON.stringify(out, null, 1));
 console.log('wrote', dest);

@@ -1,0 +1,28 @@
+// Stub Android app module. Only included when an Android SDK is present (see settings.gradle.kts).
+// NOT yet built by CI; first verified by whoever opens android/ in Android Studio (ticket #5 grows it).
+plugins {
+    id("com.android.application") version "8.7.3"
+    kotlin("android") version "2.0.21"
+}
+
+android {
+    namespace = "app.heartfelt"
+    compileSdk = 35
+    defaultConfig {
+        applicationId = "app.heartfelt"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1"
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    implementation(project(":crypto"))
+    implementation(project(":engine"))
+}

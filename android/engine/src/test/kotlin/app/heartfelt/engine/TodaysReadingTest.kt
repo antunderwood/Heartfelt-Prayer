@@ -1,0 +1,51 @@
+package app.heartfelt.engine
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class TodaysReadingTest {
+    private val votd = ReadingSection("votd", "John 3:16", listOf(Verse("16", "For God so loved the world.")))
+    private val gospel = ReadingSection("gospel", "Luke 1:1-2", listOf(Verse("1", "Many have undertaken"), Verse("2", "just as handed down.")))
+    private val psalm = ReadingSection("psalm", "Psalm 23", listOf(Verse("1", "The Lord is my shepherd.")))
+    private val daily = DailyReading(votd, listOf(gospel, psalm))
+
+    private fun spoken(prefs: Map<String, Boolean> = emptyMap(), d: DailyReading? = daily) =
+        session(SessionCache(readingPrefs = prefs, dailyReading = d), Source.TodaysReading).drain().flatMap { it.spoken() }
+
+    @Test fun speaksVerseOfTheDayThenLectionaryInCanonicalOrder() {
+        assertEquals(
+            listOf(
+                "Verse of the day. John 3:16", "For God so loved the world.",
+                "Psalm. Psalm 23", "The Lord is my shepherd.",
+                "Gospel. Luke 1:1-2", "Many have undertaken just as handed down.",
+            ),
+            spoken(),
+        )
+    }
+
+    @Test fun lectionaryIsSkippedWhenThePreferenceIsOff() {
+        val out = spoken(mapOf("showLectionary" to false))
+        assertEquals(listOf("Verse of the day. John 3:16", "For God so loved the world."), out)
+    }
+
+    @Test fun verseIsSkippedWhenThePreferenceIsOff() {
+        assertTrue(spoken(mapOf("showVerseOfDay" to false)).none { it.startsWith("Verse of the day") })
+    }
+
+    @Test fun disabledSectionsAreSkipped() {
+        assertTrue(spoken(mapOf("psalm" to false)).none { it.startsWith("Psalm") })
+    }
+
+    @Test fun neitherPartOnFallsBackToLectionary() {
+        val out = spoken(mapOf("showVerseOfDay" to false, "showLectionary" to false))
+        assertTrue(out.any { it.startsWith("Gospel") })
+    }
+
+    @Test fun missingReadingDataGivesANoticeNotAStall() {
+        val units = session(SessionCache(), Source.TodaysReading).drain()
+        assertEquals(listOf(NOTICE_NO_READING), units.single().spoken())
+        val partial = spoken(d = DailyReading(null, null))
+        assertEquals(listOf(NOTICE_NO_READING), partial)
+    }
+}

@@ -1,13 +1,12 @@
+// Spoken session engine: plain JVM, no Android types, no dependency on the crypto module
+// (decryption is injected), so it is testable anywhere.
 plugins {
     kotlin("jvm") version "2.0.21"
 }
 
 repositories { mavenCentral() }
 
-
 dependencies {
-    // Android ships org.json in the platform; the spike pulls it in for JVM tests only.
-    implementation("org.json:json:20240303")
     testImplementation(kotlin("test"))
 }
 
