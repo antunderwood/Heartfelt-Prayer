@@ -6,12 +6,24 @@ Gradle multi-project (`android/settings.gradle.kts`):
 | --- | --- | --- |
 | `crypto` | plain JVM | Kotlin port of the decrypt side of `src/lib/crypto.ts` (ADR 0001). Tested against web-generated vectors. |
 | `engine` | plain JVM, no Android types | Spoken session engine: cached ciphertext + settings + injected decryptor in, speech items and pauses out. |
-| `app` | Android application (stub) | Included only when an Android SDK is found (`ANDROID_HOME`, or `sdk.dir` in `android/local.properties`). Not built in CI yet. |
+| `app` | Android application | Capacitor shell loading the live site (ADR 0002). Included only when an Android SDK is found (`ANDROID_HOME`, or `sdk.dir` in `android/local.properties`). Not built in CI yet. |
 
 ```
 cd android
 ./gradlew test                           # crypto vectors + engine tests, no SDK needed
 node tools/gen-vectors.mjs               # regenerate crypto/src/test/resources/vectors.json (synthetic data; needs network for npx esbuild)
+```
+
+## Phone shell
+
+`app` is a Capacitor WebView (`com.capacitorjs:core` from Maven, no node toolchain) loading `server.url` from
+`app/src/main/assets/capacitor.config.json`. Web deploys reach the app with no rebuild; auth stays same-origin.
+
+```
+cd android
+./gradlew :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk   # phone with USB debugging on
+adb shell am start -n app.heartfelt/.MainActivity
 ```
 
 CI (`.github/workflows/android.yml`) runs `gradle test` on every push and pull request touching `android/`.

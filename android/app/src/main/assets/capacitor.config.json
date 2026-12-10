@@ -1,0 +1,6 @@
+{
+  "appId": "app.heartfelt",
+  "appName": "Heartfelt",
+  "webDir": "public",
+  "server": { "url": "https://heartfelt-prayer.flying-ant.uk/", "cleartext": false }
+}
