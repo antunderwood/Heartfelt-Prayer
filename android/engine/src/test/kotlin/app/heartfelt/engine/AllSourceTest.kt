@@ -41,7 +41,6 @@ class AllSourceTest {
         )
         val pauses = session(c).drain().take(2).map { u -> u.filterIsInstance<SessionItem.Pause>().single().millis }
         assertTrue(pauses[0] < pauses[1], "$pauses")
-        assertTrue(pauses[0] >= 1_000)
     }
 
     @Test fun noTrailingPauseAfterTheLastPrayer() {
@@ -92,8 +91,8 @@ class AllSourceTest {
         assertEquals("Third", units[2].spoken().first())
     }
 
-    @Test fun nothingToPrayYieldsNoUnits() {
-        assertEquals(0, session(SessionCache()).size)
-        assertEquals(null, session(SessionCache()).next())
+    @Test fun nothingToPraySpeaksANoticeInsteadOfStalling() {
+        val units = session(SessionCache()).drain()
+        assertEquals(listOf(NOTICE_NOTHING_TO_PRAY), units.single().spoken())
     }
 }

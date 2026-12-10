@@ -44,6 +44,7 @@ class SpokenSessionEngine(private val decryptor: PrayerDecryptor, private val ra
             }
             Source.TodaysReading -> error("unreachable")
         }
+        if (ordered.isEmpty()) return listOf { listOf(SessionItem.Speak(NOTICE_NOTHING_TO_PRAY, SpeechKind.Notice)) }
         return ordered.map { p -> { prayerItems(p) } }
     }
 

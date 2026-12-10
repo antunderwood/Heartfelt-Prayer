@@ -2,7 +2,6 @@ name: Android JVM tests
 
 on:
   push:
-    branches: [main]
     paths: ['android/**', '.github/workflows/android.yml']
   pull_request:
     paths: ['android/**', '.github/workflows/android.yml']

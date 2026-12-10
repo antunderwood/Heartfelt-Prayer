@@ -28,9 +28,9 @@ class SourcesAndSettingsTest {
         assertEquals(listOf("Prayer 2", "Prayer 5"), titles(session(cache, Source.WithTag("t1"))))
     }
 
-    @Test fun unknownSetOrTagIsEmpty() {
-        assertEquals(0, session(cache, Source.InSet("nope")).size)
-        assertEquals(0, session(cache, Source.WithTag("nope")).size)
+    @Test fun unknownSetOrTagSpeaksTheNothingToPrayNotice() {
+        assertEquals(listOf(NOTICE_NOTHING_TO_PRAY), titles(session(cache, Source.InSet("nope"))))
+        assertEquals(listOf(NOTICE_NOTHING_TO_PRAY), titles(session(cache, Source.WithTag("nope"))))
     }
 
     @Test fun shuffleKeepsEveryPrayerExactlyOnce() {
