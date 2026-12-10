@@ -4,14 +4,8 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import AnsweredPanel from '$lib/AnsweredPanel.svelte';
+	import { TRACKS } from '$lib/music';
 	import { dataLoaded, prayers, sets, tags, updatePrayer, type Prayer } from '$lib/stores';
-
-	/* Quiet instrumental tracks bundled in static/music/, hand-picked from Pixabay
-	 * (Pixabay Content Licence: free to use, no attribution required). */
-	const TRACKS = Array.from({ length: 9 }, (_, i) => ({
-		file: `${i + 1}.m4a`,
-		name: `Track ${i + 1}`
-	}));
 
 	// per device, like the theme override: safe because ssr is off app-wide
 	const storedTrack = localStorage.getItem('musicTrack');

@@ -1,0 +1,39 @@
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { readDeviceSettings, pushDeviceSettings, hasDeviceSettings } from '../src/lib/devicesettings';
+
+const store = (o: Record<string, string>) => ({ getItem: (k: string) => o[k] ?? null });
+
+describe('readDeviceSettings', () => {
+	it('defaults to timed pacing, full prayers, no music, first track', () => {
+		expect(readDeviceSettings(store({}))).toEqual({
+			pacing: 'timed', titlesOnly: false, musicOn: false, musicShuffle: false, musicTrack: '1.m4a'
+		});
+	});
+
+	it('reuses the existing web music preferences', () => {
+		const s = readDeviceSettings(store({ musicAuto: '1', musicShuffle: '1', musicTrack: '4.m4a', carPacing: 'manual', carTitlesOnly: '1' }));
+		expect(s).toEqual({ pacing: 'manual', titlesOnly: true, musicOn: true, musicShuffle: true, musicTrack: '4.m4a' });
+	});
+
+	it('falls back to the first track when the stored one is unknown', () => {
+		expect(readDeviceSettings(store({ musicTrack: '99.m4a' })).musicTrack).toBe('1.m4a');
+	});
+});
+
+describe('pushDeviceSettings', () => {
+	afterEach(() => delete (globalThis as { Capacitor?: unknown }).Capacitor);
+
+	it('is a no-op without the bridge', async () => {
+		expect(hasDeviceSettings()).toBe(false);
+		await expect(pushDeviceSettings(store({}))).resolves.toBeUndefined();
+	});
+
+	it('sends the settings as JSON and swallows failures', async () => {
+		const set = vi.fn().mockResolvedValue(undefined);
+		(globalThis as { Capacitor?: unknown }).Capacitor = { Plugins: { HeartfeltSettings: { set } } };
+		await pushDeviceSettings(store({ carPacing: 'manual' }));
+		expect(JSON.parse(set.mock.calls[0][0].json).pacing).toBe('manual');
+		set.mockRejectedValue(new Error('x'));
+		await expect(pushDeviceSettings(store({}))).resolves.toBeUndefined();
+	});
+});

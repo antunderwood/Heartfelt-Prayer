@@ -1,5 +1,6 @@
 import { storeKeyNatively, wipeNativeKey } from './keystore';
 import { clearNativeCache, syncNativeCache } from './nativecache';
+import { pushDeviceSettings } from './devicesettings';
 import { get, writable } from 'svelte/store';
 import { api, ApiError } from './api';
 import {
@@ -178,6 +179,7 @@ export async function loadData(): Promise<void> {
 		await decryptAll(raw);
 		await idbPut('data', raw);
 		void syncNativeCache(raw); // Android shell only; no-op in a browser
+		void pushDeviceSettings();
 	} catch (e) {
 		if (e instanceof ApiError && e.status === 401) {
 			authState.set('anon');
