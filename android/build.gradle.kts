@@ -1,4 +1,5 @@
-// Plugin versions live here (once, apply false) so the Kotlin plugin loads in a single classloader; modules apply them without versions.
+// Plugins are declared once here (apply false) and applied without versions in the modules,
+// so Gradle loads each of them a single time (avoids "Kotlin Gradle plugin was loaded multiple times").
 plugins {
     kotlin("jvm") version "2.1.21" apply false
     kotlin("android") version "2.1.21" apply false
