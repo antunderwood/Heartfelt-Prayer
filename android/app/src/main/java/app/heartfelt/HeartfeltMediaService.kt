@@ -81,7 +81,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
     override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaItem>>) {
         val nodes = buildTree().children(parentId).orEmpty()
         result.sendResult(nodes.map { n ->
-            val d = MediaDescriptionCompat.Builder().setMediaId(n.id).setTitle(n.title).build()
+            val d = MediaDescriptionCompat.Builder().setMediaId(n.id).setTitle(n.title).setIconBitmap(browseIcon).build()
             MediaItem(d, (if (n.playable) MediaItem.FLAG_PLAYABLE else 0) or (if (n.browsable) MediaItem.FLAG_BROWSABLE else 0))
         }.toMutableList())
     }
@@ -175,6 +175,8 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         if (settings.musicOn) music.setVolume(MusicPolicy.volume(state == PlayerState.Speaking))
     }
 
+    // Small, so a long browse list stays well under the binder transaction limit.
+    private val browseIcon by lazy { android.graphics.Bitmap.createScaledBitmap(artwork, 128, 128, true) }
     private val artwork by lazy { android.graphics.BitmapFactory.decodeResource(resources, R.drawable.artwork) }
 
     // ---- audio focus: calls and navigation prompts interrupt, the session resumes ----
