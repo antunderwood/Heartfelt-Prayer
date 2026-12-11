@@ -4,15 +4,15 @@ import { readDeviceSettings, pushDeviceSettings, hasDeviceSettings } from '../sr
 const store = (o: Record<string, string>) => ({ getItem: (k: string) => o[k] ?? null });
 
 describe('readDeviceSettings', () => {
-	it('defaults to timed pacing, full prayers, no music, first track', () => {
+	it('defaults to timed pacing, full prayers, car music on, first track', () => {
 		expect(readDeviceSettings(store({}))).toEqual({
-			pacing: 'timed', titlesOnly: false, musicOn: false, musicShuffle: false, musicTrack: '1.m4a'
+			pacing: 'timed', titlesOnly: false, musicOn: true, musicShuffle: false, musicTrack: '1.m4a'
 		});
 	});
 
 	it('reuses the existing web music preferences', () => {
-		const s = readDeviceSettings(store({ musicAuto: '1', musicShuffle: '1', musicTrack: '4.m4a', carPacing: 'manual', carTitlesOnly: '1' }));
-		expect(s).toEqual({ pacing: 'manual', titlesOnly: true, musicOn: true, musicShuffle: true, musicTrack: '4.m4a' });
+		const s = readDeviceSettings(store({ carMusic: '0', musicShuffle: '1', musicTrack: '4.m4a', carPacing: 'manual', carTitlesOnly: '1' }));
+		expect(s).toEqual({ pacing: 'manual', titlesOnly: true, musicOn: false, musicShuffle: true, musicTrack: '4.m4a' });
 	});
 
 	it('falls back to the first track when the stored one is unknown', () => {

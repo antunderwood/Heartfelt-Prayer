@@ -24,7 +24,7 @@ export function readDeviceSettings(store: Store = localStorage): DeviceSettings 
 	return {
 		pacing: store.getItem(PACING_KEY) === 'manual' ? 'manual' : 'timed',
 		titlesOnly: store.getItem(TITLES_ONLY_KEY) === '1',
-		musicOn: store.getItem('musicAuto') === '1',
+		musicOn: store.getItem('carMusic') !== '0', // the car's own switch, on unless turned off
 		musicShuffle: store.getItem('musicShuffle') === '1',
 		musicTrack: validTrack(store.getItem('musicTrack'))
 	};
