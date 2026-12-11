@@ -17,8 +17,8 @@ class BrowseTreeTest {
     @Test fun rootMirrorsThePrayPage() {
         val t = tree(cache(sets = listOf(CachedName("s1", "ct:Morning", 0)), tags = listOf(CachedName("t1", "ct:Family"))))
         assertEquals(listOf("Today's reading", "All prayers", "Shuffle all prayers", "Sets", "Tags"), t.titles())
-        assertEquals(listOf("Morning"), t.titles("sets"))
-        assertEquals(listOf("Family"), t.titles("tags"))
+        assertEquals(listOf("Morning", "Morning (shuffled)"), t.titles("sets"))
+        assertEquals(listOf("Family", "Family (shuffled)"), t.titles("tags"))
     }
 
     @Test fun emptyGroupsAreLeftOut() {
@@ -30,13 +30,13 @@ class BrowseTreeTest {
             sets = listOf(CachedName("s2", "ct:B", 2), CachedName("s1", "ct:A", 1)),
             tags = listOf(CachedName("t1", "ct:zebra"), CachedName("t2", "ct:Apple")),
         ))
-        assertEquals(listOf("A", "B"), t.titles("sets"))
-        assertEquals(listOf("Apple", "zebra"), t.titles("tags"))
+        assertEquals(listOf("A", "A (shuffled)", "B", "B (shuffled)"), t.titles("sets"))
+        assertEquals(listOf("Apple", "Apple (shuffled)", "zebra", "zebra (shuffled)"), t.titles("tags"))
     }
 
     @Test fun undecryptableNamesAreSkipped() {
         val t = tree(cache(sets = listOf(CachedName("s1", "BAD", 0), CachedName("s2", "ct:Good", 1))))
-        assertEquals(listOf("Good"), t.titles("sets"))
+        assertEquals(listOf("Good", "Good (shuffled)"), t.titles("sets"))
     }
 
     @Test fun playableAndBrowsableFlags() {
@@ -53,8 +53,10 @@ class BrowseTreeTest {
         assertEquals(PlayRequest.Pray(Source.All, false), t.resolve("all"))
         assertEquals(PlayRequest.Pray(Source.All, true), t.resolve("shuffle"))
         assertEquals(PlayRequest.Pray(Source.TodaysReading, false), t.resolve("reading"))
-        assertEquals(PlayRequest.Pray(Source.InSet("s1"), false), t.resolve(t.children("sets")!!.single().id))
-        assertEquals(PlayRequest.Pray(Source.WithTag("t1"), false), t.resolve(t.children("tags")!!.single().id))
+        assertEquals(PlayRequest.Pray(Source.InSet("s1"), false), t.resolve(t.children("sets")!!.first().id))
+        assertEquals(PlayRequest.Pray(Source.InSet("s1"), true), t.resolve(t.children("sets")!!.last().id))
+        assertEquals(PlayRequest.Pray(Source.WithTag("t1"), false), t.resolve(t.children("tags")!!.first().id))
+        assertEquals(PlayRequest.Pray(Source.WithTag("t1"), true), t.resolve(t.children("tags")!!.last().id))
         assertNull(t.resolve("set:nope"))
         assertNull(t.resolve("junk"))
     }
