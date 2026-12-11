@@ -28,8 +28,10 @@ android {
     kotlinOptions { jvmTarget = "17" }
     // The tracks are the web app's own files (static/music), bundled so they play with no signal.
     androidResources { noCompress += "m4a" } // MediaPlayer needs openFd, which needs them stored uncompressed
-    sourceSets["main"].assets.srcDir(files(musicAssets).builtBy(copyMusic))
+    sourceSets["main"].assets.srcDir(musicAssets)
 }
+
+tasks.named("preBuild") { dependsOn(copyMusic) } // the files(...).builtBy wiring never ran, so no tracks shipped
 
 repositories { google(); mavenCentral() }
 

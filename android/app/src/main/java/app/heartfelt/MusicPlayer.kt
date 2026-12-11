@@ -5,10 +5,12 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import app.heartfelt.engine.DeviceSettings
 import app.heartfelt.engine.MusicPolicy
+import android.util.Log
 import kotlin.random.Random
 
 /** Bundled quiet music under the voice. Tracks advance (or shuffle) when one ends, so a long session never goes silent. */
 class MusicPlayer(private val context: Context) {
+    private companion object { const val TAG = "HeartfeltMusic" }
     private var player: MediaPlayer? = null
     private var track: String? = null
     private var shuffle = false
@@ -42,12 +44,13 @@ class MusicPlayer(private val context: Context) {
             mp.setOnCompletionListener {
                 open(MusicPolicy.nextTrack(DeviceSettings.TRACKS, file, shuffle, Random.Default))
             }
-            mp.setOnErrorListener { _, _, _ -> release(); true } // music is a nicety; the voice carries on
+            mp.setOnErrorListener { _, what, extra -> Log.w(TAG, "music error what=$what extra=$extra"); release(); true } // music is a nicety; the voice carries on
             mp.prepare()
             mp.start()
+            Log.i(TAG, "music started: $file vol=$volume")
             player = mp
             track = file
-        }.onFailure { release() }
+        }.onFailure { Log.w(TAG, "music failed to start: $file", it); release() }
     }
 
     private fun release() {
