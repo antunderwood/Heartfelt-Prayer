@@ -44,6 +44,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
     private var title: String? = null
     private var foregrounded = false
     private var musicMuted = false
+    private var lastSource: Source? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -113,6 +114,12 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         override fun onCustomAction(action: String, extras: Bundle?) {
             if (action == MUTE_MUSIC) { musicMuted = !musicMuted; publish(player.state); music.setVolume(musicVolume(player.state)) }
         }
+        override fun onSetShuffleMode(mode: Int) {
+            val on = mode == PlaybackStateCompat.SHUFFLE_MODE_ALL || mode == PlaybackStateCompat.SHUFFLE_MODE_GROUP
+            session.setShuffleMode(if (on) PlaybackStateCompat.SHUFFLE_MODE_ALL else PlaybackStateCompat.SHUFFLE_MODE_NONE)
+            // restart the same list in the new order (the speech engine cannot reorder what is already queued)
+            lastSource?.let { startRequest(PlayRequest.Pray(it, on)) }
+        }
         override fun onSkipToNext() = player.next()
         override fun onSkipToPrevious() = player.previous()
     }
@@ -124,6 +131,8 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         when (request) {
             is PlayRequest.Notice -> player.startNotice(request.text)
             is PlayRequest.Pray -> {
+                lastSource = request.source
+                session.setShuffleMode(if (request.shuffle) PlaybackStateCompat.SHUFFLE_MODE_ALL else PlaybackStateCompat.SHUFFLE_MODE_NONE)
                 val cache = cacheStore(this).load()?.forDate(today())
                 if (cache == null) return player.startNotice(NOTICE_NEEDS_SYNC)
                 val decryptor = PrayerDecryptor { dek, ct ->
@@ -164,7 +173,8 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         }
         val actions = PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_PLAY_PAUSE or
             PlaybackStateCompat.ACTION_STOP or PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or
-            PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID or PlaybackStateCompat.ACTION_PLAY_FROM_SEARCH
+            PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID or PlaybackStateCompat.ACTION_PLAY_FROM_SEARCH or
+            PlaybackStateCompat.ACTION_SET_SHUFFLE_MODE
         session.setPlaybackState(
             PlaybackStateCompat.Builder().setActions(actions)
                 .addCustomAction(
