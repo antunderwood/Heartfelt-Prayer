@@ -113,7 +113,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         override fun onCustomAction(action: String, extras: Bundle?) {
             if (action == MUTE_MUSIC) { musicMuted = !musicMuted; publish(player.state); music.setVolume(musicVolume(player.state)) }
         }
-        override fun onSkipToNext() = player.next()
+        override fun onSkipToNext() { android.util.Log.i("HeartfeltMusic", "skip next"); player.next() }
         override fun onSkipToPrevious() = player.previous()
     }
 
@@ -131,7 +131,9 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
                     val c = HeartfeltCrypto.decryptContent(key, dek, ct)
                     PrayerText(c.title, c.body)
                 }
-                player.start(SpokenSessionEngine(decryptor).open(cache, request.source, settings.toSessionSettings(request.shuffle)))
+                val session = SpokenSessionEngine(decryptor).open(cache, request.source, settings.toSessionSettings(request.shuffle))
+                android.util.Log.i("HeartfeltMusic", "start source=${request.source} shuffle=${request.shuffle} units=${session.size} prayers=${cache.prayers.size}")
+                player.start(session)
             }
         }
     }
