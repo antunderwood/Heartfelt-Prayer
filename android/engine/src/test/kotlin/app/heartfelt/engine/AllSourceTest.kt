@@ -31,7 +31,7 @@ class AllSourceTest {
         assertEquals(listOf("First", "Second"), session(c).drain().map { it.spoken().first() })
     }
 
-    @Test fun pauseScalesWithPrayerLength() {
+    @Test fun pauseIsThirtySecondsWhateverTheLength() {
         val c = SessionCache(
             prayers = listOf(
                 prayer("a", "Short", "hi", 0),
@@ -40,7 +40,7 @@ class AllSourceTest {
             )
         )
         val pauses = session(c).drain().take(2).map { u -> u.filterIsInstance<SessionItem.Pause>().single().millis }
-        assertTrue(pauses[0] < pauses[1], "$pauses")
+        assertEquals(listOf(30_000L, 30_000L), pauses)
     }
 
     @Test fun noTrailingPauseAfterTheLastPrayer() {

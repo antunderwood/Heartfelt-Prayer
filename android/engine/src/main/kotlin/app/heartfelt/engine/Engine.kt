@@ -9,8 +9,8 @@ const val NOTICE_UNREADABLE = "A prayer could not be read and was skipped."
 const val NOTICE_NO_READING = "Today's reading is not available."
 const val NOTICE_NOTHING_TO_PRAY = "There are no prayers to pray."
 
-/** Silence after a unit, scaled to how much was just spoken. */
-fun pauseMillisFor(spokenChars: Int): Long = (2_000L + spokenChars * 15L).coerceIn(3_000L, 30_000L)
+/** Silence after each unit in Timed pacing. */
+const val UNIT_PAUSE_MILLIS = 30_000L
 
 /**
  * Turns cached ciphertext plus settings into a [SpokenSession]. Pure Kotlin, no Android types;
@@ -108,10 +108,9 @@ class SpokenSession internal constructor(
     private fun render(i: Int): List<SessionItem> {
         var items = units[i]()
         if (settings.titlesOnly) items = items.filterNot { it is SessionItem.Speak && it.kind == SpeechKind.Body }
-        val chars = items.sumOf { (it as? SessionItem.Speak)?.text?.length ?: 0 }
         val trailer: SessionItem? = when {
             settings.pacing == Pacing.Manual -> SessionItem.AwaitAdvance
-            i < units.size - 1 -> SessionItem.Pause(pauseMillisFor(chars))
+            i < units.size - 1 -> SessionItem.Pause(UNIT_PAUSE_MILLIS)
             else -> null
         }
         return if (trailer == null) items else items + trailer

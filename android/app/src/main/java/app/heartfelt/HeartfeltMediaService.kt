@@ -43,6 +43,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
     private var settings = DeviceSettings()
     private var title: String? = null
     private var foregrounded = false
+    private var musicMuted = false
 
     override fun onCreate() {
         super.onCreate()
@@ -109,6 +110,9 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         }
         override fun onPause() { focusPolicy.userPaused(); player.pause() }
         override fun onStop() { focusPolicy.userPaused(); player.stop(); abandonFocus() }
+        override fun onCustomAction(action: String, extras: Bundle?) {
+            if (action == MUTE_MUSIC) { musicMuted = !musicMuted; publish(player.state); music.setVolume(musicVolume(player.state)) }
+        }
         override fun onSkipToNext() = player.next()
         override fun onSkipToPrevious() = player.previous()
     }
@@ -137,7 +141,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         publish(state)
         when {
             MusicPolicy.shouldPlay(state) -> {
-                if (settings.musicOn) music.play(settings.musicTrack, settings.musicShuffle, MusicPolicy.volume(state == PlayerState.Speaking))
+                if (settings.musicOn) music.play(settings.musicTrack, settings.musicShuffle, musicVolume(state))
                 goForeground()
             }
             state == PlayerState.Paused -> music.pause()
@@ -162,17 +166,44 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
             PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID or PlaybackStateCompat.ACTION_PLAY_FROM_SEARCH
         session.setPlaybackState(
             PlaybackStateCompat.Builder().setActions(actions)
+                .addCustomAction(
+                    MUTE_MUSIC, if (musicMuted) "Unmute music" else "Mute music",
+                    if (musicMuted) android.R.drawable.ic_lock_silent_mode else android.R.drawable.ic_lock_silent_mode_off,
+                )
                 .setState(code, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, if (playing) 1f else 0f).build()
         )
         session.setMetadata(
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title ?: "Heartfelt")
                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Heartfelt")
-                .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, artwork) // the car's now-playing picture
+                .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, initialsArt(title) ?: artwork) // the car's now-playing picture
                 .build()
         )
         // Music sits under the voice: duck while speaking, lift in the pauses.
-        if (settings.musicOn) music.setVolume(MusicPolicy.volume(state == PlayerState.Speaking))
+        if (settings.musicOn) music.setVolume(musicVolume(state))
+    }
+
+    private fun musicVolume(state: PlayerState) = if (musicMuted) 0f else MusicPolicy.volume(state == PlayerState.Speaking)
+
+    private var artFor: String? = null
+    private var art: android.graphics.Bitmap? = null
+
+    /** Now-playing picture: the initials of the prayer's heading on brand midnight. Null with no title. */
+    private fun initialsArt(heading: String?): android.graphics.Bitmap? {
+        if (heading.isNullOrBlank()) return null
+        if (heading == artFor) return art
+        val initials = heading.split(Regex("\\s+")).mapNotNull { w -> w.firstOrNull { it.isLetterOrDigit() } }.take(3).joinToString("").uppercase()
+        val size = 512
+        val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        c.drawColor(0xFF161026.toInt())
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFE2643A.toInt(); textSize = 220f; textAlign = android.graphics.Paint.Align.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        c.drawText(initials, size / 2f, size / 2f - (paint.ascent() + paint.descent()) / 2f, paint)
+        artFor = heading; art = bmp
+        return bmp
     }
 
     // Small, so a long browse list stays well under the binder transaction limit.
@@ -250,6 +281,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
 
     private companion object {
         const val CHANNEL = "playback"
+        const val MUTE_MUSIC = "mute_music"
         const val NOTIFICATION_ID = 1
         val ALLOWED_CALLERS = setOf(
             "com.google.android.projection.gearhead", // Android Auto, and the Desktop Head Unit
