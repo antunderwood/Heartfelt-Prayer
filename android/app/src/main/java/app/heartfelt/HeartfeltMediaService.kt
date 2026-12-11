@@ -82,7 +82,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
     override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaItem>>) {
         val nodes = buildTree().children(parentId).orEmpty()
         result.sendResult(nodes.map { n ->
-            val d = MediaDescriptionCompat.Builder().setMediaId(n.id).setTitle(n.title).setIconBitmap(browseIcon).build()
+            val d = MediaDescriptionCompat.Builder().setMediaId(n.id).setTitle(n.title).setIconBitmap(if (n.browsable) folderIcon else browseIcon).build()
             MediaItem(d, (if (n.playable) MediaItem.FLAG_PLAYABLE else 0) or (if (n.browsable) MediaItem.FLAG_BROWSABLE else 0))
         }.toMutableList())
     }
@@ -209,6 +209,12 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
 
     // Small, so a long browse list stays well under the binder transaction limit.
     private val browseIcon by lazy { android.graphics.Bitmap.createScaledBitmap(artwork, 128, 128, true) }
+    // The car tints folder icons, so an opaque picture shows as a white square: give it a transparent glyph.
+    private val folderIcon by lazy {
+        val d = ContextCompat.getDrawable(this, R.drawable.ic_notification)!!
+        val b = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, 128, 128); d.draw(android.graphics.Canvas(b)); b
+    }
     private val artwork by lazy { android.graphics.BitmapFactory.decodeResource(resources, R.drawable.artwork) }
 
     // ---- audio focus: calls and navigation prompts interrupt, the session resumes ----

@@ -44,7 +44,13 @@ class TtsSpeaker(context: Context) : Speaker {
     override fun speak(text: String, onDone: () -> Unit) {
         val id = "u${nextId++}"
         callbacks[id] = onDone
-        val go = { tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id); Unit }
+        val go = {
+            // speak() can refuse synchronously with no listener callback; carry on rather than hang
+            if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) {
+                android.util.Log.w("HeartfeltMusic", "tts refused: ${text.take(40)}")
+                finish(id)
+            }
+        }
         if (ready) go() else queued = go
     }
 
