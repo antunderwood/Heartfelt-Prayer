@@ -22,7 +22,6 @@ class BrowseTree(private val cache: SessionCache?, private val names: NameDecryp
         private const val SETS = "sets"
         private const val TAGS = "tags"
         private const val NOTICE = "notice:"
-        private const val SHUFFLED = ":shuffled"
     }
 
     private val notice: String? = when {
@@ -47,21 +46,13 @@ class BrowseTree(private val cache: SessionCache?, private val names: NameDecryp
             if (sets.isNotEmpty()) add(BrowseNode(SETS, "Sets", playable = false, browsable = true))
             if (tags.isNotEmpty()) add(BrowseNode(TAGS, "Tags", playable = false, browsable = true))
         }
-        SETS -> if (notice == null) allPrayers() + sets.flatMap { (id, n) -> inOrderAndShuffled("set:$id", n) } else null
-        TAGS -> if (notice == null) tags.flatMap { (id, n) -> inOrderAndShuffled("tag:$id", n) } else null
+        SETS -> if (notice == null) allPrayers() + sets.map { (id, n) -> BrowseNode("set:$id", n, playable = true, browsable = false) } else null
+        TAGS -> if (notice == null) tags.map { (id, n) -> BrowseNode("tag:$id", n, playable = true, browsable = false) } else null
         else -> null
     }
 
     /** Auto may show only the folders, so "All prayers" also lives at the top of Sets. */
-    private fun allPrayers() = listOf(
-        BrowseNode("all", "All prayers", playable = true, browsable = false),
-        BrowseNode("shuffle", "All prayers (shuffled)", playable = true, browsable = false),
-    )
-
-    private fun inOrderAndShuffled(id: String, name: String) = listOf(
-        BrowseNode(id, name, playable = true, browsable = false),
-        BrowseNode("$id$SHUFFLED", "$name (shuffled)", playable = true, browsable = false),
-    )
+    private fun allPrayers() = listOf(BrowseNode("all", "All prayers", playable = true, browsable = false))
 
     fun resolve(mediaId: String): PlayRequest? = when {
         mediaId.startsWith(NOTICE) -> PlayRequest.Notice(mediaId.removePrefix(NOTICE))
@@ -69,10 +60,10 @@ class BrowseTree(private val cache: SessionCache?, private val names: NameDecryp
         mediaId == "all" -> PlayRequest.Pray(Source.All, false)
         mediaId == "shuffle" -> PlayRequest.Pray(Source.All, true)
         mediaId == "reading" -> PlayRequest.Pray(Source.TodaysReading, false)
-        mediaId.startsWith("set:") -> mediaId.removePrefix("set:").removeSuffix(SHUFFLED).takeIf { id -> sets.any { it.first == id } }
-            ?.let { PlayRequest.Pray(Source.InSet(it), mediaId.endsWith(SHUFFLED)) }
-        mediaId.startsWith("tag:") -> mediaId.removePrefix("tag:").removeSuffix(SHUFFLED).takeIf { id -> tags.any { it.first == id } }
-            ?.let { PlayRequest.Pray(Source.WithTag(it), mediaId.endsWith(SHUFFLED)) }
+        mediaId.startsWith("set:") -> mediaId.removePrefix("set:").takeIf { id -> sets.any { it.first == id } }
+            ?.let { PlayRequest.Pray(Source.InSet(it), false) }
+        mediaId.startsWith("tag:") -> mediaId.removePrefix("tag:").takeIf { id -> tags.any { it.first == id } }
+            ?.let { PlayRequest.Pray(Source.WithTag(it), false) }
         else -> null
     }
 }
