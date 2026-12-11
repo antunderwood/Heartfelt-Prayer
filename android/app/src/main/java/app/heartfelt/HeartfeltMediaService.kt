@@ -138,6 +138,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
 
     private fun onPlayerState(state: PlayerState, unitTitle: String?) {
         title = unitTitle
+        android.util.Log.i("HeartfeltMusic", "state=$state musicOn=${settings.musicOn} muted=$musicMuted track=${settings.musicTrack}")
         publish(state)
         when {
             MusicPolicy.shouldPlay(state) -> {
