@@ -40,7 +40,9 @@ class SessionPlayerTest {
         speaker.finish(); assertEquals(PlayerState.Pausing, player.state)
         scheduler.fire(); assertEquals("Beta", speaker.spoken.last())
         speaker.finish(); speaker.finish()
-        assertEquals(PlayerState.Finished, player.state) // last prayer has no pause
+        assertEquals(PlayerState.Pausing, player.state) // the last prayer waits out its pause too
+        scheduler.fire()
+        assertEquals(PlayerState.Finished, player.state)
     }
 
     @Test fun nowPlayingIsTheUnitTitle() {

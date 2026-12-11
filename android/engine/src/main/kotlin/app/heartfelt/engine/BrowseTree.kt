@@ -47,10 +47,16 @@ class BrowseTree(private val cache: SessionCache?, private val names: NameDecryp
             if (sets.isNotEmpty()) add(BrowseNode(SETS, "Sets", playable = false, browsable = true))
             if (tags.isNotEmpty()) add(BrowseNode(TAGS, "Tags", playable = false, browsable = true))
         }
-        SETS -> if (notice == null) sets.flatMap { (id, n) -> inOrderAndShuffled("set:$id", n) } else null
+        SETS -> if (notice == null) allPrayers() + sets.flatMap { (id, n) -> inOrderAndShuffled("set:$id", n) } else null
         TAGS -> if (notice == null) tags.flatMap { (id, n) -> inOrderAndShuffled("tag:$id", n) } else null
         else -> null
     }
+
+    /** Auto may show only the folders, so "All prayers" also lives at the top of Sets. */
+    private fun allPrayers() = listOf(
+        BrowseNode("all", "All prayers", playable = true, browsable = false),
+        BrowseNode("shuffle", "All prayers (shuffled)", playable = true, browsable = false),
+    )
 
     private fun inOrderAndShuffled(id: String, name: String) = listOf(
         BrowseNode(id, name, playable = true, browsable = false),
