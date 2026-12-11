@@ -42,6 +42,7 @@
 	let keepUnlocked = $state(true);
 	// per device, like the theme override (ssr is off, so localStorage is safe here)
 	let musicAuto = $state(localStorage.getItem('musicAuto') === '1');
+	let carMusic = $state(localStorage.getItem('carMusic') !== '0');
 	let musicShuffle = $state(localStorage.getItem('musicShuffle') === '1');
 	let musicTrack = $state(validTrack(localStorage.getItem('musicTrack')));
 	let carPacing = $state<CarPacing>(localStorage.getItem(PACING_KEY) === 'manual' ? 'manual' : 'timed');
@@ -80,6 +81,13 @@
 		musicAuto = !musicAuto;
 		localStorage.setItem('musicAuto', musicAuto ? '1' : '0');
 		note(musicAuto ? 'Music will start with a session.' : 'Music will wait for you to start it.');
+		pushDeviceSettings();
+	}
+
+	function toggleCarMusic() {
+		carMusic = !carMusic;
+		localStorage.setItem('carMusic', carMusic ? '1' : '0');
+		note(carMusic ? 'Music will play in the car.' : 'The car will play the voice only.');
 		pushDeviceSettings();
 	}
 
@@ -214,6 +222,10 @@
 		<label class="check">
 			<input type="checkbox" checked={musicAuto} onchange={toggleMusicAuto} />
 			Start music automatically when praying
+		</label>
+		<label class="check">
+			<input type="checkbox" checked={carMusic} onchange={toggleCarMusic} />
+			Play music in the car (Android Auto)
 		</label>
 		<label class="check">
 			<input type="checkbox" checked={musicShuffle} onchange={toggleMusicShuffle} />

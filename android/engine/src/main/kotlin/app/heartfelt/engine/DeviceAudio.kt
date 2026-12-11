@@ -7,7 +7,7 @@ import org.json.JSONObject
 data class DeviceSettings(
     val pacing: Pacing = Pacing.Timed,
     val titlesOnly: Boolean = false,
-    val musicOn: Boolean = false,
+    val musicOn: Boolean = true,
     val musicShuffle: Boolean = false,
     val musicTrack: String = TRACKS.first(),
 ) {
@@ -23,7 +23,7 @@ data class DeviceSettings(
             return DeviceSettings(
                 pacing = if (o.optString("pacing") == "manual") Pacing.Manual else Pacing.Timed,
                 titlesOnly = o.optBoolean("titlesOnly", false),
-                musicOn = o.optBoolean("musicOn", false),
+                musicOn = o.optBoolean("musicOn", true),
                 musicShuffle = o.optBoolean("musicShuffle", false),
                 musicTrack = o.optString("musicTrack").takeIf { it in TRACKS } ?: TRACKS.first(),
             )
