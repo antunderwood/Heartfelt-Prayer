@@ -43,9 +43,9 @@ class AllSourceTest {
         assertEquals(listOf(30_000L, 30_000L), pauses)
     }
 
-    @Test fun noTrailingPauseAfterTheLastPrayer() {
+    @Test fun theLastPrayerWaitsOutItsPauseToo() {
         val units = session(cache).drain()
-        assertTrue(units.last().none { it is SessionItem.Pause })
+        assertTrue(units.last().last() is SessionItem.Pause)
     }
 
     @Test fun emptyBodySpeaksOnlyTheTitle() {

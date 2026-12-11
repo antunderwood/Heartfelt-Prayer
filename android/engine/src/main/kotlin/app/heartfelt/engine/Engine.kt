@@ -110,7 +110,8 @@ class SpokenSession internal constructor(
         if (settings.titlesOnly) items = items.filterNot { it is SessionItem.Speak && it.kind == SpeechKind.Body }
         val trailer: SessionItem? = when {
             settings.pacing == Pacing.Manual -> SessionItem.AwaitAdvance
-            i < units.size - 1 -> SessionItem.Pause(UNIT_PAUSE_MILLIS)
+            // the last prayer waits out its pause too; a lone notice has nothing to wait for
+            items.any { it is SessionItem.Speak && it.kind != SpeechKind.Notice } -> SessionItem.Pause(UNIT_PAUSE_MILLIS)
             else -> null
         }
         return if (trailer == null) items else items + trailer

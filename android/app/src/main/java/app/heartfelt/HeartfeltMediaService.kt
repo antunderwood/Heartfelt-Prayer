@@ -175,7 +175,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         )
         session.setMetadata(
             MediaMetadataCompat.Builder()
-                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title ?: "Heartfelt")
+                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, if (state == PlayerState.Finished) "All prayed for" else title ?: "Heartfelt")
                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Heartfelt")
                 .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, initialsArt(title) ?: artwork) // the car's now-playing picture
                 .build()
