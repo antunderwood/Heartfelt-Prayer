@@ -168,7 +168,8 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         val code = when (state) {
             PlayerState.Idle -> PlaybackStateCompat.STATE_NONE
             PlayerState.Finished -> PlaybackStateCompat.STATE_STOPPED
-            PlayerState.Paused, PlayerState.AwaitingAdvance -> PlaybackStateCompat.STATE_PAUSED
+            PlayerState.Paused -> PlaybackStateCompat.STATE_PAUSED
+            // waiting for "next" still counts as playing, or the car drops the audio and the music with it
             else -> PlaybackStateCompat.STATE_PLAYING
         }
         val actions = PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_PLAY_PAUSE or
@@ -179,7 +180,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
             PlaybackStateCompat.Builder().setActions(actions)
                 .addCustomAction(
                     MUTE_MUSIC, if (musicMuted) "Unmute music" else "Mute music",
-                    if (musicMuted) android.R.drawable.ic_lock_silent_mode else android.R.drawable.ic_lock_silent_mode_off,
+                    if (musicMuted) R.drawable.ic_music_off else R.drawable.ic_music_on,
                 )
                 .setState(code, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, if (playing) 1f else 0f).build()
         )
