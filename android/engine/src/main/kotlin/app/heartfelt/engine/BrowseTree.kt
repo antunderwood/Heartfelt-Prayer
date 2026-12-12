@@ -21,6 +21,9 @@ class BrowseTree(private val cache: SessionCache?, private val names: NameDecryp
         const val ROOT = "root"
         private const val SETS = "sets"
         private const val TAGS = "tags"
+        private const val PRAY = "pray"
+        private const val DIR = "dir:"
+        private const val SHUFFLED = ":shuffled"
         private const val NOTICE = "notice:"
     }
 
@@ -38,21 +41,26 @@ class BrowseTree(private val cache: SessionCache?, private val names: NameDecryp
     private fun named(list: List<CachedName>): List<Pair<String, String>> =
         list.mapNotNull { n -> runCatching { n.id to names!!.decryptName(n.nameCt) }.getOrNull() }
 
-    fun children(parentId: String): List<BrowseNode>? = when (parentId) {
-        ROOT -> notice?.let { listOf(BrowseNode(NOTICE + it, it, playable = true, browsable = false)) } ?: buildList {
-            add(BrowseNode("reading", "Today's reading", playable = true, browsable = false))
-            add(BrowseNode("all", "All prayers", playable = true, browsable = false))
-            add(BrowseNode("shuffle", "Shuffle all prayers", playable = true, browsable = false))
-            if (sets.isNotEmpty()) add(BrowseNode(SETS, "Sets", playable = false, browsable = true))
-            if (tags.isNotEmpty()) add(BrowseNode(TAGS, "Tags", playable = false, browsable = true))
+    /** Android Auto shows only folders at the top level, so every playable entry sits inside one. */
+    fun children(parentId: String): List<BrowseNode>? = when {
+        parentId == ROOT -> buildList {
+            add(folder(PRAY, "Pray"))
+            if (notice == null && sets.isNotEmpty()) add(folder(SETS, "Sets"))
+            if (notice == null && tags.isNotEmpty()) add(folder(TAGS, "Tags"))
         }
-        SETS -> if (notice == null) allPrayers() + sets.map { (id, n) -> BrowseNode("set:$id", n, playable = true, browsable = false) } else null
-        TAGS -> if (notice == null) tags.map { (id, n) -> BrowseNode("tag:$id", n, playable = true, browsable = false) } else null
+        parentId == PRAY -> notice?.let { listOf(play(NOTICE + it, it)) }
+            ?: listOf(play("reading", "Today's reading"), play("all", "All prayers"), play("shuffle", "Shuffle all prayers"))
+        notice != null -> null
+        parentId == SETS -> sets.map { (id, n) -> folder("$DIR" + "set:$id", n) }
+        parentId == TAGS -> tags.map { (id, n) -> folder("$DIR" + "tag:$id", n) }
+        parentId.startsWith(DIR) -> parentId.removePrefix(DIR).takeIf { resolve(it) != null }
+            ?.let { listOf(play(it, "Play in order"), play(it + SHUFFLED, "Shuffle")) }
         else -> null
     }
 
-    /** Auto may show only the folders, so "All prayers" also lives at the top of Sets. */
-    private fun allPrayers() = listOf(BrowseNode("all", "All prayers", playable = true, browsable = false))
+    private fun folder(id: String, title: String) = BrowseNode(id, title, playable = false, browsable = true)
+
+    private fun play(id: String, title: String) = BrowseNode(id, title, playable = true, browsable = false)
 
     fun resolve(mediaId: String): PlayRequest? = when {
         mediaId.startsWith(NOTICE) -> PlayRequest.Notice(mediaId.removePrefix(NOTICE))
@@ -60,10 +68,10 @@ class BrowseTree(private val cache: SessionCache?, private val names: NameDecryp
         mediaId == "all" -> PlayRequest.Pray(Source.All, false)
         mediaId == "shuffle" -> PlayRequest.Pray(Source.All, true)
         mediaId == "reading" -> PlayRequest.Pray(Source.TodaysReading, false)
-        mediaId.startsWith("set:") -> mediaId.removePrefix("set:").takeIf { id -> sets.any { it.first == id } }
-            ?.let { PlayRequest.Pray(Source.InSet(it), false) }
-        mediaId.startsWith("tag:") -> mediaId.removePrefix("tag:").takeIf { id -> tags.any { it.first == id } }
-            ?.let { PlayRequest.Pray(Source.WithTag(it), false) }
+        mediaId.startsWith("set:") -> mediaId.removePrefix("set:").removeSuffix(SHUFFLED).takeIf { id -> sets.any { it.first == id } }
+            ?.let { PlayRequest.Pray(Source.InSet(it), mediaId.endsWith(SHUFFLED)) }
+        mediaId.startsWith("tag:") -> mediaId.removePrefix("tag:").removeSuffix(SHUFFLED).takeIf { id -> tags.any { it.first == id } }
+            ?.let { PlayRequest.Pray(Source.WithTag(it), mediaId.endsWith(SHUFFLED)) }
         else -> null
     }
 }
