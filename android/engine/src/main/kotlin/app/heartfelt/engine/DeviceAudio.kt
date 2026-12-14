@@ -58,6 +58,9 @@ object MusicPolicy {
 
     fun volume(speaking: Boolean): Float = if (speaking) DUCKED_VOLUME else NORMAL_VOLUME
 
+    /** Music belongs to the session, not to each prayer: it runs from start to finish, through pauses, and is never restarted by a prayer advancing. */
+    fun sessionLive(state: PlayerState): Boolean = state != PlayerState.Idle && state != PlayerState.Finished
+
     fun shouldPlay(state: PlayerState): Boolean =
         state == PlayerState.Speaking || state == PlayerState.Pausing || state == PlayerState.AwaitingAdvance
 

@@ -43,7 +43,11 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
     private var settings = DeviceSettings()
     private var title: String? = null
     private var foregrounded = false
-    private var musicMuted = false
+    /** Music is its own switch: Play/Pause moves the prayers only, the music button starts and stops the music. */
+    private var musicOn = true
+    private var heldByFocus = false       // a call or navigation prompt has the audio for now
+    private var prayerHeldByFocus = false // ...and it was the prayers it paused, so give them back after
+    private var requestSeq = 0            // lets a slow reading fetch be superseded by a newer request
     private var lastSource: Source? = null
 
     override fun onCreate() {
@@ -103,16 +107,16 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         override fun onPlayFromSearch(query: String?, extras: Bundle?) = startRequest(buildTree().resolve("all"))
         override fun onPlay() {
             when (player.state) {
-                PlayerState.Paused -> if (requestFocus()) player.resume()
+                PlayerState.Paused -> if (requestFocus()) { heldByFocus = false; player.resume(); syncMusic() }
                 PlayerState.AwaitingAdvance -> player.next() // in manual mode, play means "carry on"
                 PlayerState.Idle, PlayerState.Finished -> startRequest(buildTree().resolve("all"))
                 else -> {}
             }
         }
-        override fun onPause() { focusPolicy.userPaused(); player.pause() }
-        override fun onStop() { focusPolicy.userPaused(); player.stop(); abandonFocus() }
+        override fun onPause() { focusPolicy.userPaused(); player.pause() } // prayers only: the music plays on
+        override fun onStop() { focusPolicy.userPaused(); requestSeq++; player.stop(); abandonFocus() }
         override fun onCustomAction(action: String, extras: Bundle?) {
-            if (action == MUTE_MUSIC) { musicMuted = !musicMuted; publish(player.state); music.setVolume(musicVolume(player.state)) }
+            if (action == MUTE_MUSIC) { musicOn = !musicOn; syncMusic(); publish(player.state) }
         }
         override fun onSetShuffleMode(mode: Int) {
             val on = mode == PlaybackStateCompat.SHUFFLE_MODE_ALL || mode == PlaybackStateCompat.SHUFFLE_MODE_GROUP
@@ -127,7 +131,10 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
     private fun startRequest(request: PlayRequest?) {
         if (request == null) return
         settings = deviceSettings(this)
+        if (!MusicPolicy.sessionLive(player.state)) musicOn = settings.musicOn // a fresh session starts from the setting; a restart keeps the button
+        val seq = ++requestSeq
         if (!requestFocus()) return
+        heldByFocus = false; prayerHeldByFocus = false
         when (request) {
             is PlayRequest.Notice -> player.startNotice(request.text)
             is PlayRequest.Pray -> {
@@ -135,26 +142,39 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
                 session.setShuffleMode(if (request.shuffle) PlaybackStateCompat.SHUFFLE_MODE_ALL else PlaybackStateCompat.SHUFFLE_MODE_NONE)
                 val cache = cacheStore(this).load()?.forDate(today())
                 if (cache == null) return player.startNotice(NOTICE_NEEDS_SYNC)
-                val decryptor = PrayerDecryptor { dek, ct ->
-                    val key = checkNotNull(KeyVault.load(this)) { "no key" }
-                    val c = HeartfeltCrypto.decryptContent(key, dek, ct)
-                    PrayerText(c.title, c.body)
+                if (request.source == Source.TodaysReading && !cache.dailyReading.hasContent()) {
+                    // the phone has not synced today's reading (or the lectionary was down then): ask the site directly
+                    Thread {
+                        val fresh = ReadingFetcher.fetch(this, today())
+                        Handler(Looper.getMainLooper()).post {
+                            if (seq == requestSeq) beginSession(request, if (fresh.hasContent()) cache.copy(dailyReading = fresh) else cache)
+                        }
+                    }.start()
+                    return
                 }
-                player.start(SpokenSessionEngine(decryptor).open(cache, request.source, settings.toSessionSettings(request.shuffle)))
+                beginSession(request, cache)
             }
         }
     }
 
+    private fun beginSession(request: PlayRequest.Pray, cache: SessionCache) {
+        val decryptor = PrayerDecryptor { dek, ct ->
+            val key = checkNotNull(KeyVault.load(this)) { "no key" }
+            val c = HeartfeltCrypto.decryptContent(key, dek, ct)
+            PrayerText(c.title, c.body)
+        }
+        player.start(SpokenSessionEngine(decryptor).open(cache, request.source, settings.toSessionSettings(request.shuffle)))
+    }
+
     private fun onPlayerState(state: PlayerState, unitTitle: String?) {
         title = unitTitle
-        android.util.Log.i("HeartfeltMusic", "state=$state musicOn=${settings.musicOn} muted=$musicMuted track=${settings.musicTrack}")
+        android.util.Log.i("HeartfeltMusic", "state=$state musicOn=$musicOn held=$heldByFocus track=${settings.musicTrack}")
         publish(state)
         when {
-            MusicPolicy.shouldPlay(state) -> {
-                if (settings.musicOn) music.play(settings.musicTrack, settings.musicShuffle, musicVolume(state))
+            MusicPolicy.sessionLive(state) -> { // includes Paused: pausing the prayers leaves the music alone
+                syncMusic()
                 goForeground()
             }
-            state == PlayerState.Paused -> music.pause()
             else -> { // Idle or Finished
                 music.stop()
                 abandonFocus()
@@ -179,8 +199,8 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         session.setPlaybackState(
             PlaybackStateCompat.Builder().setActions(actions)
                 .addCustomAction(
-                    MUTE_MUSIC, if (musicMuted) "Unmute music" else "Mute music",
-                    if (musicMuted) R.drawable.ic_music_off else R.drawable.ic_music_on,
+                    MUTE_MUSIC, if (musicOn) "Stop music" else "Start music",
+                    if (musicOn) R.drawable.ic_music_on else R.drawable.ic_music_off,
                 )
                 .setState(code, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, if (playing) 1f else 0f).build()
         )
@@ -192,10 +212,17 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
                 .build()
         )
         // Music sits under the voice: duck while speaking, lift in the pauses.
-        if (settings.musicOn) music.setVolume(musicVolume(state))
+        music.setVolume(musicVolume(state))
     }
 
-    private fun musicVolume(state: PlayerState) = if (musicMuted) 0f else MusicPolicy.volume(state == PlayerState.Speaking)
+    private fun musicVolume(state: PlayerState) = MusicPolicy.volume(state == PlayerState.Speaking)
+
+    /** Make the music match the switch. Starting the track already playing is a no-op, so it never restarts. */
+    private fun syncMusic() {
+        if (musicOn && !heldByFocus && MusicPolicy.sessionLive(player.state)) {
+            music.play(settings.musicTrack, settings.musicShuffle, musicVolume(player.state))
+        } else music.pause()
+    }
 
     private var artFor: String? = null
     private var art: android.graphics.Bitmap? = null
@@ -238,9 +265,19 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> FocusChange.LossTransientCanDuck
             else -> return@OnAudioFocusChangeListener
         }
-        when (focusPolicy.onChange(c, playing = MusicPolicy.shouldPlay(player.state))) {
-            FocusAction.Pause -> player.pause()
-            FocusAction.Resume -> player.resume()
+        // a call or prompt silences everything, music included; afterwards only what it paused comes back
+        when (focusPolicy.onChange(c, playing = MusicPolicy.sessionLive(player.state))) {
+            FocusAction.Pause -> {
+                heldByFocus = true
+                prayerHeldByFocus = player.state != PlayerState.Paused
+                player.pause(); music.pause()
+            }
+            FocusAction.Resume -> {
+                heldByFocus = false
+                if (prayerHeldByFocus) player.resume()
+                prayerHeldByFocus = false
+                syncMusic()
+            }
             FocusAction.None -> {}
         }
     }

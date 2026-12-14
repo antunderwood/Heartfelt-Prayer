@@ -48,4 +48,19 @@ class TodaysReadingTest {
         val partial = spoken(d = DailyReading(null, null))
         assertEquals(listOf(NOTICE_NO_READING), partial)
     }
+
+    @Test fun parsesAFreshApiReadingResponse() {
+        val json = """{"readings":[{"type":"gospel","citation":"Luke 1:1","verses":[{"v":"1","t":"Many"}]}],
+            "verseOfDay":{"type":"votd","citation":"John 3:16","verses":[{"v":"16","t":"For God"}]}}"""
+        val d = CacheParser.parseReading(json)
+        assertTrue(d.hasContent())
+        assertEquals("Luke 1:1", d!!.readings!!.single().citation)
+        assertEquals("John 3:16", d.verseOfDay!!.citation)
+    }
+
+    @Test fun nullReadingsAndGarbageCountAsNoContent() {
+        assertTrue(!CacheParser.parseReading("""{"readings":null,"verseOfDay":null}""").hasContent())
+        assertTrue(CacheParser.parseReading("not json") == null)
+        assertTrue(!(null as DailyReading?).hasContent())
+    }
 }
