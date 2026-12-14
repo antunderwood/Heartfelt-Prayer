@@ -16,14 +16,14 @@ class BrowseTreeTest {
 
     @Test fun rootMirrorsThePrayPage() {
         val t = tree(cache(sets = listOf(CachedName("s1", "ct:Morning", 0)), tags = listOf(CachedName("t1", "ct:Family"))))
-        assertEquals(listOf("Pray", "Sets", "Tags"), t.titles())
-        assertEquals(listOf("Today's reading", "All prayers", "Shuffle all prayers"), t.titles("pray"))
+        assertEquals(listOf("Start praying", "Sets", "Tags"), t.titles())
+        assertEquals(listOf("Today's reading", "All prayers in order", "All prayers shuffled"), t.titles("pray"))
         assertEquals(listOf("Morning"), t.titles("sets"))
         assertEquals(listOf("Family"), t.titles("tags"))
     }
 
     @Test fun emptyGroupsAreLeftOut() {
-        assertEquals(listOf("Pray"), tree().titles())
+        assertEquals(listOf("Start praying"), tree().titles())
     }
 
     @Test fun setsFollowTheirPositionAndTagsAreAlphabetical() {

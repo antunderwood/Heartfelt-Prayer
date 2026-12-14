@@ -13,14 +13,16 @@ class MusicPlayer(private val context: Context) {
     private companion object { const val TAG = "HeartfeltMusic" }
     private var player: MediaPlayer? = null
     private var track: String? = null
+    /** The track the settings asked for. Auto-advance changes [track] but not this, or every prayer would snap the music back to it. */
+    private var requested: String? = null
     private var shuffle = false
     private var volume = MusicPolicy.NORMAL_VOLUME
 
-    /** Start or continue [wanted]. A change of track restarts; the same track just resumes. */
+    /** Start or continue [wanted]. Only a different setting restarts; otherwise whatever is playing (even after auto-advancing to the next track) just resumes. */
     fun play(wanted: String, shuffleTracks: Boolean, vol: Float) {
         shuffle = shuffleTracks
         volume = vol
-        if (player == null || track != wanted) open(wanted) else {
+        if (player == null || requested != wanted) { requested = wanted; open(wanted) } else {
             player?.setVolume(vol, vol)
             if (player?.isPlaying == false) player?.start()
         }

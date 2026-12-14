@@ -44,17 +44,17 @@ class BrowseTree(private val cache: SessionCache?, private val names: NameDecryp
     /** Android Auto shows only folders at the top level, so every playable entry sits inside one. */
     fun children(parentId: String): List<BrowseNode>? = when {
         parentId == ROOT -> buildList {
-            add(folder(PRAY, "Pray"))
+            add(folder(PRAY, "Start praying"))
             if (notice == null && sets.isNotEmpty()) add(folder(SETS, "Sets"))
             if (notice == null && tags.isNotEmpty()) add(folder(TAGS, "Tags"))
         }
         parentId == PRAY -> notice?.let { listOf(play(NOTICE + it, it)) }
-            ?: listOf(play("reading", "Today's reading"), play("all", "All prayers"), play("shuffle", "Shuffle all prayers"))
+            ?: listOf(play("reading", "Today's reading"), play("all", "All prayers in order"), play("shuffle", "All prayers shuffled"))
         notice != null -> null
         parentId == SETS -> sets.map { (id, n) -> folder("$DIR" + "set:$id", n) }
         parentId == TAGS -> tags.map { (id, n) -> folder("$DIR" + "tag:$id", n) }
         parentId.startsWith(DIR) -> parentId.removePrefix(DIR).takeIf { resolve(it) != null }
-            ?.let { listOf(play(it, "Play in order"), play(it + SHUFFLED, "Shuffle")) }
+            ?.let { listOf(play(it, "Pray in order"), play(it + SHUFFLED, "Pray shuffled")) }
         else -> null
     }
 

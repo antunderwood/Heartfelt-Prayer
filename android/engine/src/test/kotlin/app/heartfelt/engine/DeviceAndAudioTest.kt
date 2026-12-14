@@ -74,6 +74,11 @@ class MusicPolicyTest {
         PlayerState.entries.forEach { assertEquals(it in live, MusicPolicy.shouldPlay(it), "$it") }
     }
 
+    @Test fun musicStaysLiveThroughPausesAndEndsWithTheSession() {
+        val live = setOf(PlayerState.Speaking, PlayerState.Pausing, PlayerState.AwaitingAdvance, PlayerState.Paused)
+        PlayerState.entries.forEach { assertEquals(it in live, MusicPolicy.sessionLive(it), "$it") }
+    }
+
     private val tracks = listOf("1.m4a", "2.m4a", "3.m4a")
 
     @Test fun advancesInOrderAndWrapsSoLongSessionsNeverGoSilent() {
