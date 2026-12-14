@@ -207,12 +207,24 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         session.setMetadata(
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, if (state == PlayerState.Finished) "All prayed for" else title ?: "Heartfelt")
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Heartfelt")
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, statusLine(state))
                 .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, initialsArt(title) ?: artwork) // the car's now-playing picture
                 .build()
         )
         // Music sits under the voice: duck while speaking, lift in the pauses.
         music.setVolume(musicVolume(state))
+    }
+
+    /** Plain-words status under the title: what the prayers are doing, and whether the music is on. */
+    private fun statusLine(state: PlayerState): String {
+        val prayers = when (state) {
+            PlayerState.Paused -> "Prayers paused"
+            PlayerState.AwaitingAdvance -> "Press next for the following prayer"
+            PlayerState.Finished -> "Finished"
+            PlayerState.Idle -> "Heartfelt"
+            else -> "Praying"
+        }
+        return if (MusicPolicy.sessionLive(state)) "$prayers · Music ${if (musicOn) "on" else "off"}" else prayers
     }
 
     private fun musicVolume(state: PlayerState) = MusicPolicy.volume(state == PlayerState.Speaking)
