@@ -18,6 +18,7 @@
 	import { hasKeystore, wipeNativeKey } from '$lib/keystore';
 	import { TRACKS, validTrack } from '$lib/music';
 	import {
+		CAR_TEXT_KEY,
 		TITLES_ONLY_KEY,
 		hasDeviceSettings,
 		pushDeviceSettings
@@ -44,6 +45,7 @@
 	let musicShuffle = $state(localStorage.getItem('musicShuffle') === '1');
 	let musicTrack = $state(validTrack(localStorage.getItem('musicTrack')));
 	let carTitlesOnly = $state(localStorage.getItem(TITLES_ONLY_KEY) === '1');
+	let carText = $state(localStorage.getItem(CAR_TEXT_KEY) === '1');
 	let oldPw = $state('');
 	let newPw = $state('');
 	let confirmPw = $state('');
@@ -108,6 +110,13 @@
 		pushDeviceSettings();
 	}
 
+	function toggleCarText() {
+		carText = !carText;
+		localStorage.setItem(CAR_TEXT_KEY, carText ? '1' : '0');
+		note(carText ? 'The car screen will show the words being read.' : 'The car screen will show a status line.');
+		pushDeviceSettings();
+	}
+
 	async function submitPassword(e: SubmitEvent) {
 		e.preventDefault();
 		pwMsg = '';
@@ -163,8 +172,7 @@
 <p class="sr-only" role="status">{saved}</p>
 <!-- said once, instead of three cards each repeating a variant of "also just this device" -->
 <p class="muted small scope-note">
-	Unlocking, appearance and music are settings for this device alone. Your reading choices
-	follow your account.
+	Everything except daily reading is for this device alone. Reading choices follow your account.
 </p>
 
 <div class="card block">
@@ -177,11 +185,6 @@
 		On: your prayers open without a password on this device. Off: the key is held in memory only
 		and you re-enter your password whenever the app reloads.
 	</p>
-	{#if hasKeystore()}
-		<button type="button" class="secondary" onclick={() => wipeNativeKey()}>
-			Remove key from Android Auto
-		</button>
-	{/if}
 </div>
 
 <div class="card block">
@@ -214,10 +217,6 @@
 			Start music automatically when praying
 		</label>
 		<label class="check">
-			<input type="checkbox" checked={carMusic} onchange={toggleCarMusic} />
-			Play music in the car (Android Auto)
-		</label>
-		<label class="check">
 			<input type="checkbox" checked={musicShuffle} onchange={toggleMusicShuffle} />
 			Shuffle tracks
 		</label>
@@ -230,9 +229,6 @@
 			{/each}
 		</select>
 	</label>
-	<p class="muted small">
-		Either way, the player on the Pray page can start or stop the music during any session.
-	</p>
 </div>
 
 {#if hasDeviceSettings()}
@@ -242,15 +238,28 @@
 			In the car, play reads each prayer and moves on by itself. Pause, then use next and previous to move between prayers.
 		</p>
 		<fieldset>
-			<legend class="sr-only">Passengers</legend>
+			<legend class="sr-only">Android Auto</legend>
+			<label class="check">
+				<input type="checkbox" checked={carMusic} onchange={toggleCarMusic} />
+				Play music in the car
+			</label>
 			<label class="check">
 				<input type="checkbox" checked={carTitlesOnly} onchange={toggleTitlesOnly} />
 				Read titles only, so passengers do not hear your prayers
 			</label>
+			<label class="check">
+				<input type="checkbox" checked={carText} onchange={toggleCarText} />
+				Show the words being read on the car screen
+			</label>
 		</fieldset>
 		<p class="muted small">
-			Music in the car follows the settings above. These choices are for this phone and car only.
+			Android Auto shows only a line or two and may hide it while the car is moving, so the full prayer cannot be shown.
 		</p>
+		{#if hasKeystore()}
+			<button type="button" class="secondary" onclick={() => wipeNativeKey()}>
+				Remove key from Android Auto
+			</button>
+		{/if}
 	</div>
 {/if}
 

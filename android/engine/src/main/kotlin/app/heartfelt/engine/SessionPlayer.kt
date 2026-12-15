@@ -31,6 +31,9 @@ class SessionPlayer(
     private var items: List<SessionItem> = emptyList()
     private var index = 0
     private var title: String? = null
+    /** The text being spoken right now, for a screen that shows it; null in pauses and when silent. */
+    var spoken: String? = null
+        private set
     private var timer: Cancelable? = null
     /** Bumped on every transition so late callbacks from superseded utterances are ignored. */
     private var generation = 0
@@ -108,6 +111,7 @@ class SessionPlayer(
         if (index >= items.size) return load(session!!.next())
         when (val item = items[index]) {
             is SessionItem.Speak -> {
+                spoken = item.text
                 set(PlayerState.Speaking)
                 speaker.speak(item.text) { if (gen == generation) { index++; run() } }
             }
@@ -119,6 +123,7 @@ class SessionPlayer(
     }
 
     private fun set(s: PlayerState, t: String? = title) {
+        if (s != PlayerState.Speaking) spoken = null
         state = s
         listener(s, t)
     }

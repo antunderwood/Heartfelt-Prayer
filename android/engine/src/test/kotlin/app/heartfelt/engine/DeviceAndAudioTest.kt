@@ -6,7 +6,7 @@ import kotlin.test.*
 class DeviceSettingsTest {
     @Test fun parsesWhatTheWebSends() {
         val s = DeviceSettings.parse("""{"titlesOnly":true,"musicOn":true,"musicShuffle":true,"musicTrack":"4.m4a"}""")
-        assertEquals(DeviceSettings(true, true, true, "4.m4a"), s)
+        assertEquals(DeviceSettings(titlesOnly = true, musicOn = true, musicShuffle = true, musicTrack = "4.m4a"), s)
     }
 
     @Test fun garbageAndMissingFieldsFallBackToTheDefaults() {

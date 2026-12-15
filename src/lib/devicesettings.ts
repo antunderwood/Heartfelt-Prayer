@@ -7,18 +7,21 @@ import { validTrack } from './music';
 
 export interface DeviceSettings {
 	titlesOnly: boolean;
+	carText: boolean;
 	musicOn: boolean;
 	musicShuffle: boolean;
 	musicTrack: string;
 }
 
 export const TITLES_ONLY_KEY = 'carTitlesOnly';
+export const CAR_TEXT_KEY = 'carText';
 
 type Store = Pick<Storage, 'getItem'>;
 
 export function readDeviceSettings(store: Store = localStorage): DeviceSettings {
 	return {
 		titlesOnly: store.getItem(TITLES_ONLY_KEY) === '1',
+		carText: store.getItem(CAR_TEXT_KEY) === '1',
 		musicOn: store.getItem('carMusic') !== '0', // the car's own switch, on unless turned off
 		musicShuffle: store.getItem('musicShuffle') === '1',
 		musicTrack: validTrack(store.getItem('musicTrack'))
