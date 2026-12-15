@@ -47,11 +47,11 @@ The twelve words shown once at signup that can unlock the Account key if the pas
 A Prayer session read aloud, prayer by prayer, over quiet music, for use where the screen cannot be read, such as in a car.
 _Avoid_: Audio mode
 
-**Pacing**:
-How a Spoken session moves from one prayer to the next: either a silence scaled to the prayer's length, or manual next and previous.
+**Advancing**:
+How a Spoken session moves between prayers. While playing it advances by itself after a pause; while paused, next and previous only move the place, and nothing is spoken until play. There is no setting for this.
 
 ## Relationships
 
 - A **Prayer** has any number of **Tags** and belongs to any number of **Sets**.
 - A **Prayer session** draws from all prayers, one **Set**, or one **Tag**; **Answered** and **Archived** prayers are not prayed.
-- A **Spoken session** is a **Prayer session** with a voice and a **Pacing**.
+- A **Spoken session** is a **Prayer session** with a voice and **Advancing**.

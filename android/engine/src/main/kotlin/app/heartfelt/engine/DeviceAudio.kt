@@ -5,13 +5,14 @@ import org.json.JSONObject
 
 /** Per-device settings mirrored from the phone UI (src/lib/devicesettings.ts). */
 data class DeviceSettings(
-    val pacing: Pacing = Pacing.Timed,
     val titlesOnly: Boolean = false,
+    /** Show the sentence being read on the car screen (Auto shows only a line or two of it). */
+    val carText: Boolean = false,
     val musicOn: Boolean = true,
     val musicShuffle: Boolean = false,
     val musicTrack: String = TRACKS.first(),
 ) {
-    fun toSessionSettings(shuffle: Boolean = false) = SessionSettings(pacing, titlesOnly, shuffle)
+    fun toSessionSettings(shuffle: Boolean = false) = SessionSettings(titlesOnly, shuffle)
 
     companion object {
         /** Bundled tracks, 1.m4a to 9.m4a, the same files the web player uses. */
@@ -21,8 +22,8 @@ data class DeviceSettings(
         fun parse(json: String?): DeviceSettings {
             val o = try { JSONObject(json ?: return DeviceSettings()) } catch (e: Exception) { return DeviceSettings() }
             return DeviceSettings(
-                pacing = if (o.optString("pacing") == "manual") Pacing.Manual else Pacing.Timed,
                 titlesOnly = o.optBoolean("titlesOnly", false),
+                carText = o.optBoolean("carText", false),
                 musicOn = o.optBoolean("musicOn", true),
                 musicShuffle = o.optBoolean("musicShuffle", false),
                 musicTrack = o.optString("musicTrack").takeIf { it in TRACKS } ?: TRACKS.first(),
@@ -62,7 +63,7 @@ object MusicPolicy {
     fun sessionLive(state: PlayerState): Boolean = state != PlayerState.Idle && state != PlayerState.Finished
 
     fun shouldPlay(state: PlayerState): Boolean =
-        state == PlayerState.Speaking || state == PlayerState.Pausing || state == PlayerState.AwaitingAdvance
+        state == PlayerState.Speaking || state == PlayerState.Pausing
 
     /** Mirrors the web player: next in order, wrapping, or random when shuffling (never the same track twice running). */
     fun nextTrack(tracks: List<String>, current: String, shuffle: Boolean, random: Random): String {

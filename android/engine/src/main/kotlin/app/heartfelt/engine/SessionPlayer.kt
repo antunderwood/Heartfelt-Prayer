@@ -12,12 +12,12 @@ interface Scheduler {
     fun schedule(millis: Long, task: () -> Unit): Cancelable
 }
 
-enum class PlayerState { Idle, Speaking, Pausing, AwaitingAdvance, Paused, Finished }
+enum class PlayerState { Idle, Speaking, Pausing, Paused, Finished }
 
 /**
  * Drives a [SpokenSession] through a [Speaker] and a [Scheduler]. Pure Kotlin: the Android service
  * supplies TextToSpeech and a Handler. All calls must come from one thread (the main thread).
- * TextToSpeech cannot pause mid-sentence, so resuming repeats the utterance that was interrupted.
+ * While playing, prayers advance by themselves; while paused, next and previous only move the place and nothing is spoken until play. TextToSpeech cannot pause mid-sentence, so resuming repeats the utterance that was interrupted.
  */
 class SessionPlayer(
     private val speaker: Speaker,
@@ -31,6 +31,9 @@ class SessionPlayer(
     private var items: List<SessionItem> = emptyList()
     private var index = 0
     private var title: String? = null
+    /** The text being spoken right now, for a screen that shows it; null in pauses and when silent. */
+    var spoken: String? = null
+        private set
     private var timer: Cancelable? = null
     /** Bumped on every transition so late callbacks from superseded utterances are ignored. */
     private var generation = 0
@@ -43,20 +46,28 @@ class SessionPlayer(
     }
 
     /** Speak a single message (not set up, empty) and finish. */
-    fun startNotice(text: String) = start(SpokenSession(listOf { listOf(SessionItem.Speak(text, SpeechKind.Notice)) }, SessionSettings(pacing = Pacing.Timed)))
+    fun startNotice(text: String) = start(SpokenSession(listOf { listOf(SessionItem.Speak(text, SpeechKind.Notice)) }, SessionSettings()))
 
-    fun next() {
-        if (!active) return
-        halt(); load(session!!.next())
-    }
+    fun next() = step { session!!.next() }
 
-    fun previous() {
+    fun previous() = step { session!!.previous() }
+
+    /** Move to another prayer: speak it if playing, just select it (and show its title) if paused. */
+    private fun step(unit: () -> List<SessionItem>?) {
         if (!active) return
-        halt(); load(session!!.previous())
+        val wasPaused = state == PlayerState.Paused
+        halt()
+        if (!wasPaused) return load(unit())
+        val u = unit()
+        if (u == null) return load(null)
+        items = u; index = 0
+        title = u.filterIsInstance<SessionItem.Speak>().firstOrNull()?.text
+        resumeTo = PlayerState.Speaking
+        set(PlayerState.Paused)
     }
 
     fun pause() {
-        if (state != PlayerState.Speaking && state != PlayerState.Pausing && state != PlayerState.AwaitingAdvance) return
+        if (state != PlayerState.Speaking && state != PlayerState.Pausing) return
         resumeTo = state
         halt()
         set(PlayerState.Paused)
@@ -100,6 +111,7 @@ class SessionPlayer(
         if (index >= items.size) return load(session!!.next())
         when (val item = items[index]) {
             is SessionItem.Speak -> {
+                spoken = item.text
                 set(PlayerState.Speaking)
                 speaker.speak(item.text) { if (gen == generation) { index++; run() } }
             }
@@ -107,11 +119,11 @@ class SessionPlayer(
                 set(PlayerState.Pausing)
                 timer = scheduler.schedule(item.millis) { if (gen == generation) { timer = null; index++; run() } }
             }
-            SessionItem.AwaitAdvance -> set(PlayerState.AwaitingAdvance)
         }
     }
 
     private fun set(s: PlayerState, t: String? = title) {
+        if (s != PlayerState.Speaking) spoken = null
         state = s
         listener(s, t)
     }

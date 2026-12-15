@@ -5,19 +5,19 @@ import kotlin.test.*
 
 class DeviceSettingsTest {
     @Test fun parsesWhatTheWebSends() {
-        val s = DeviceSettings.parse("""{"pacing":"manual","titlesOnly":true,"musicOn":true,"musicShuffle":true,"musicTrack":"4.m4a"}""")
-        assertEquals(DeviceSettings(Pacing.Manual, true, true, true, "4.m4a"), s)
+        val s = DeviceSettings.parse("""{"titlesOnly":true,"musicOn":true,"musicShuffle":true,"musicTrack":"4.m4a"}""")
+        assertEquals(DeviceSettings(titlesOnly = true, musicOn = true, musicShuffle = true, musicTrack = "4.m4a"), s)
     }
 
     @Test fun garbageAndMissingFieldsFallBackToTheDefaults() {
         assertEquals(DeviceSettings(), DeviceSettings.parse("nope"))
         assertEquals(DeviceSettings(), DeviceSettings.parse(null))
-        assertEquals(DeviceSettings(), DeviceSettings.parse("""{"pacing":"weird","musicTrack":"../../etc"}"""))
+        assertEquals(DeviceSettings(), DeviceSettings.parse("""{"titlesOnly":"x","musicTrack":"../../etc"}"""))
     }
 
     @Test fun mapsToSessionSettings() {
-        val s = DeviceSettings(Pacing.Manual, titlesOnly = true).toSessionSettings(shuffle = true)
-        assertEquals(SessionSettings(Pacing.Manual, titlesOnly = true, shuffle = true), s)
+        val s = DeviceSettings(titlesOnly = true).toSessionSettings(shuffle = true)
+        assertEquals(SessionSettings(titlesOnly = true, shuffle = true), s)
     }
 
     @Test fun titlesOnlyIsAudiblyHonouredByTheEngine() {
@@ -70,12 +70,12 @@ class MusicPolicyTest {
     }
 
     @Test fun musicPlaysWhileASessionIsLive() {
-        val live = setOf(PlayerState.Speaking, PlayerState.Pausing, PlayerState.AwaitingAdvance)
+        val live = setOf(PlayerState.Speaking, PlayerState.Pausing)
         PlayerState.entries.forEach { assertEquals(it in live, MusicPolicy.shouldPlay(it), "$it") }
     }
 
     @Test fun musicStaysLiveThroughPausesAndEndsWithTheSession() {
-        val live = setOf(PlayerState.Speaking, PlayerState.Pausing, PlayerState.AwaitingAdvance, PlayerState.Paused)
+        val live = setOf(PlayerState.Speaking, PlayerState.Pausing, PlayerState.Paused)
         PlayerState.entries.forEach { assertEquals(it in live, MusicPolicy.sessionLive(it), "$it") }
     }
 

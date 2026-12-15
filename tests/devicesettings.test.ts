@@ -4,15 +4,15 @@ import { readDeviceSettings, pushDeviceSettings, hasDeviceSettings } from '../sr
 const store = (o: Record<string, string>) => ({ getItem: (k: string) => o[k] ?? null });
 
 describe('readDeviceSettings', () => {
-	it('defaults to timed pacing, full prayers, car music on, first track', () => {
+	it('defaults to full prayers, car music on, first track', () => {
 		expect(readDeviceSettings(store({}))).toEqual({
-			pacing: 'timed', titlesOnly: false, musicOn: true, musicShuffle: false, musicTrack: '1.m4a'
+			titlesOnly: false, carText: false, musicOn: true, musicShuffle: false, musicTrack: '1.m4a'
 		});
 	});
 
 	it('reuses the existing web music preferences', () => {
-		const s = readDeviceSettings(store({ carMusic: '0', musicShuffle: '1', musicTrack: '4.m4a', carPacing: 'manual', carTitlesOnly: '1' }));
-		expect(s).toEqual({ pacing: 'manual', titlesOnly: true, musicOn: false, musicShuffle: true, musicTrack: '4.m4a' });
+		const s = readDeviceSettings(store({ carMusic: '0', musicShuffle: '1', musicTrack: '4.m4a', carTitlesOnly: '1' }));
+		expect(s).toEqual({ titlesOnly: true, carText: false, musicOn: false, musicShuffle: true, musicTrack: '4.m4a' });
 	});
 
 	it('falls back to the first track when the stored one is unknown', () => {
@@ -31,8 +31,8 @@ describe('pushDeviceSettings', () => {
 	it('sends the settings as JSON and swallows failures', async () => {
 		const set = vi.fn().mockResolvedValue(undefined);
 		(globalThis as { Capacitor?: unknown }).Capacitor = { Plugins: { HeartfeltSettings: { set } } };
-		await pushDeviceSettings(store({ carPacing: 'manual' }));
-		expect(JSON.parse(set.mock.calls[0][0].json).pacing).toBe('manual');
+		await pushDeviceSettings(store({ carTitlesOnly: '1' }));
+		expect(JSON.parse(set.mock.calls[0][0].json).titlesOnly).toBe(true);
 		set.mockRejectedValue(new Error('x'));
 		await expect(pushDeviceSettings(store({}))).resolves.toBeUndefined();
 	});

@@ -30,8 +30,8 @@ class SessionPlayerTest {
     private val player = SessionPlayer(speaker, scheduler) { s, t -> events += s to t }
 
     private val cache = SessionCache(prayers = listOf(prayer("a", "Alpha", "a body"), prayer("b", "Beta", "b body")))
-    private fun open(pacing: Pacing = Pacing.Timed, titlesOnly: Boolean = false) =
-        session(cache, settings = SessionSettings(pacing = pacing, titlesOnly = titlesOnly))
+    private fun open(titlesOnly: Boolean = false) =
+        session(cache, settings = SessionSettings(titlesOnly = titlesOnly))
 
     @Test fun timedSessionSpeaksPausesAndAdvances() {
         player.start(open())
@@ -50,15 +50,32 @@ class SessionPlayerTest {
         assertEquals("Alpha", events.last().second)
     }
 
-    @Test fun manualPacingWaitsForNext() {
-        player.start(open(Pacing.Manual))
-        speaker.finish(); speaker.finish()
-        assertEquals(PlayerState.AwaitingAdvance, player.state)
+    @Test fun nextWhilePausedSelectsWithoutSpeaking() {
+        player.start(open()); speaker.finish() // speaking Alpha's body
+        player.pause()
+        val spokenBefore = speaker.spoken.size
         player.next()
+        assertEquals(PlayerState.Paused, player.state)
+        assertEquals("Beta", events.last().second)
+        assertEquals(spokenBefore, speaker.spoken.size)
+        player.resume()
         assertEquals("Beta", speaker.spoken.last())
-        speaker.finish(); speaker.finish()
-        assertEquals(PlayerState.AwaitingAdvance, player.state)
-        player.next()
+        assertEquals(PlayerState.Speaking, player.state)
+    }
+
+    @Test fun previousWhilePausedGoesBackAndWaits() {
+        player.start(open()); speaker.finish(); speaker.finish(); scheduler.fire() // now on Beta
+        player.pause()
+        player.previous()
+        assertEquals("Alpha", events.last().second)
+        assertEquals(PlayerState.Paused, player.state)
+        player.resume()
+        assertEquals("Alpha", speaker.spoken.last())
+    }
+
+    @Test fun nextWhilePausedPastTheEndFinishes() {
+        player.start(open()); player.pause()
+        player.next(); player.next()
         assertEquals(PlayerState.Finished, player.state)
     }
 
@@ -77,7 +94,7 @@ class SessionPlayerTest {
     }
 
     @Test fun previousReplaysEarlierPrayer() {
-        player.start(open(Pacing.Manual))
+        player.start(open())
         speaker.finish(); speaker.finish(); player.next()
         player.previous()
         assertEquals("Alpha", speaker.spoken.last())
@@ -104,14 +121,8 @@ class SessionPlayerTest {
         assertEquals("Beta", speaker.spoken.last())
     }
 
-    @Test fun pauseWhileAwaitingAdvanceResumesToAwaiting() {
-        player.start(open(Pacing.Manual)); speaker.finish(); speaker.finish()
-        player.pause(); player.resume()
-        assertEquals(PlayerState.AwaitingAdvance, player.state)
-    }
-
     @Test fun staleSpeechCallbackAfterNextIsIgnored() {
-        player.start(open(Pacing.Manual))
+        player.start(open())
         val staleDone = speakerDone()
         player.next()
         staleDone() // old utterance reports completion late

@@ -61,10 +61,7 @@ sealed interface Source {
     data object TodaysReading : Source
 }
 
-enum class Pacing { Timed, Manual }
-
 data class SessionSettings(
-    val pacing: Pacing = Pacing.Timed,
     val titlesOnly: Boolean = false,
     val shuffle: Boolean = false,
 )
@@ -73,8 +70,6 @@ enum class SpeechKind { Title, Body, Reading, Notice }
 
 sealed interface SessionItem {
     data class Speak(val text: String, val kind: SpeechKind) : SessionItem
-    /** Silence before the next unit (Timed pacing). */
+    /** Silence before the next unit. */
     data class Pause(val millis: Long) : SessionItem
-    /** Stop and wait for next or previous (Manual pacing). */
-    data object AwaitAdvance : SessionItem
 }
