@@ -51,12 +51,6 @@ class SourcesAndSettingsTest {
         assertEquals("Prayer 1", units.first().spoken().single())
     }
 
-    @Test fun manualPacingAwaitsAdvanceInsteadOfTimedPauses() {
-        val units = session(cache, settings = SessionSettings(pacing = Pacing.Manual)).drain()
-        assertTrue(units.all { it.last() == SessionItem.AwaitAdvance })
-        assertTrue(units.flatten().none { it is SessionItem.Pause })
-    }
-
     @Test fun nextAndPreviousMoveThroughTheSession() {
         val s = session(cache, Source.WithTag("t1"))
         assertEquals("Prayer 2", s.next()!!.spoken().first())

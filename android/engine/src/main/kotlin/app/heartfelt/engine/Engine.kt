@@ -9,7 +9,7 @@ const val NOTICE_UNREADABLE = "A prayer could not be read and was skipped."
 const val NOTICE_NO_READING = "Today's reading is not available."
 const val NOTICE_NOTHING_TO_PRAY = "There are no prayers to pray."
 
-/** Silence after each unit in Timed pacing. */
+/** Silence after each unit while playing. */
 const val UNIT_PAUSE_MILLIS = 30_000L
 
 /**
@@ -82,7 +82,7 @@ class SpokenSessionEngine(private val decryptor: PrayerDecryptor, private val ra
 
 /**
  * A cursor over a prayer session. [next] and [previous] return the speech items for one unit
- * (one prayer, or one reading), each ending with a pause or an await-advance per Pacing.
+ * (one prayer, or one reading), each ending with a pause before the next.
  */
 class SpokenSession internal constructor(
     private val units: List<() -> List<SessionItem>>,
@@ -109,7 +109,6 @@ class SpokenSession internal constructor(
         var items = units[i]()
         if (settings.titlesOnly) items = items.filterNot { it is SessionItem.Speak && it.kind == SpeechKind.Body }
         val trailer: SessionItem? = when {
-            settings.pacing == Pacing.Manual -> SessionItem.AwaitAdvance
             // the last prayer waits out its pause too; a lone notice has nothing to wait for
             items.any { it is SessionItem.Speak && it.kind != SpeechKind.Notice } -> SessionItem.Pause(UNIT_PAUSE_MILLIS)
             else -> null

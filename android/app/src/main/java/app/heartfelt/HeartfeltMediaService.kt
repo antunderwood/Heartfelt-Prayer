@@ -108,7 +108,6 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         override fun onPlay() {
             when (player.state) {
                 PlayerState.Paused -> if (requestFocus()) { heldByFocus = false; player.resume(); syncMusic() }
-                PlayerState.AwaitingAdvance -> player.next() // in manual mode, play means "carry on"
                 PlayerState.Idle, PlayerState.Finished -> startRequest(buildTree().resolve("all"))
                 else -> {}
             }
@@ -189,7 +188,6 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
             PlayerState.Idle -> PlaybackStateCompat.STATE_NONE
             PlayerState.Finished -> PlaybackStateCompat.STATE_STOPPED
             PlayerState.Paused -> PlaybackStateCompat.STATE_PAUSED
-            // waiting for "next" still counts as playing, or the car drops the audio and the music with it
             else -> PlaybackStateCompat.STATE_PLAYING
         }
         val actions = PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_PLAY_PAUSE or
@@ -218,8 +216,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
     /** Plain-words status under the title: what the prayers are doing, and whether the music is on. */
     private fun statusLine(state: PlayerState): String {
         val prayers = when (state) {
-            PlayerState.Paused -> "Prayers paused"
-            PlayerState.AwaitingAdvance -> "Press next for the following prayer"
+            PlayerState.Paused -> "Paused: use next and previous to move"
             PlayerState.Finished -> "Finished"
             PlayerState.Idle -> "Heartfelt"
             else -> "Praying"

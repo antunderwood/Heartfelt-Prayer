@@ -18,11 +18,9 @@
 	import { hasKeystore, wipeNativeKey } from '$lib/keystore';
 	import { TRACKS, validTrack } from '$lib/music';
 	import {
-		PACING_KEY,
 		TITLES_ONLY_KEY,
 		hasDeviceSettings,
-		pushDeviceSettings,
-		type CarPacing
+		pushDeviceSettings
 	} from '$lib/devicesettings';
 	import { theme, setTheme, type Theme } from '$lib/theme';
 
@@ -45,7 +43,6 @@
 	let carMusic = $state(localStorage.getItem('carMusic') !== '0');
 	let musicShuffle = $state(localStorage.getItem('musicShuffle') === '1');
 	let musicTrack = $state(validTrack(localStorage.getItem('musicTrack')));
-	let carPacing = $state<CarPacing>(localStorage.getItem(PACING_KEY) === 'manual' ? 'manual' : 'timed');
 	let carTitlesOnly = $state(localStorage.getItem(TITLES_ONLY_KEY) === '1');
 	let oldPw = $state('');
 	let newPw = $state('');
@@ -101,13 +98,6 @@
 	function chooseTrack() {
 		localStorage.setItem('musicTrack', musicTrack);
 		note('Music track saved.');
-		pushDeviceSettings();
-	}
-
-	function choosePacing(p: CarPacing) {
-		carPacing = p;
-		localStorage.setItem(PACING_KEY, p);
-		note(p === 'manual' ? 'In the car, you will move on with next and previous.' : 'In the car, a pause will follow each prayer.');
 		pushDeviceSettings();
 	}
 
@@ -248,17 +238,9 @@
 {#if hasDeviceSettings()}
 	<div class="card block">
 		<h2>Android Auto</h2>
-		<fieldset>
-			<legend class="muted small reading-legend">Moving between prayers:</legend>
-			<label class="check">
-				<input type="radio" name="pacing" checked={carPacing === 'timed'} onchange={() => choosePacing('timed')} />
-				A pause after each prayer, longer for longer prayers
-			</label>
-			<label class="check">
-				<input type="radio" name="pacing" checked={carPacing === 'manual'} onchange={() => choosePacing('manual')} />
-				Wait for me to press next
-			</label>
-		</fieldset>
+		<p class="muted small">
+			In the car, play reads each prayer and moves on by itself. Pause, then use next and previous to move between prayers.
+		</p>
 		<fieldset>
 			<legend class="sr-only">Passengers</legend>
 			<label class="check">

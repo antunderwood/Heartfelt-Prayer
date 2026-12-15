@@ -14,7 +14,7 @@ private const val ENTRY = "settings"
 fun deviceSettings(context: Context): DeviceSettings =
     DeviceSettings.parse(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(ENTRY, null))
 
-/** Receives pacing, privacy and music choices from src/lib/devicesettings.ts. The service reads them at the start of each session. */
+/** Receives privacy and music choices from src/lib/devicesettings.ts. The service reads them at the start of each session. */
 @CapacitorPlugin(name = "HeartfeltSettings")
 class DeviceSettingsPlugin : Plugin() {
     @PluginMethod
