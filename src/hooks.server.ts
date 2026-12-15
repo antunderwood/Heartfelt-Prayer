@@ -16,7 +16,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 
 	const path = event.url.pathname;
-	if (path.startsWith('/api/') && !path.startsWith('/api/auth/')) {
+	// /api/reading is public scripture text with no user data. The Android Auto service fetches it
+	// with no session cookie when the phone app has not been opened today, so it must not need one.
+	const isPublic = path.startsWith('/api/auth/') || path === '/api/reading';
+	if (path.startsWith('/api/') && !isPublic) {
 		if (!event.locals.userId || event.locals.resetOnly) {
 			return json({ error: 'unauthorised' }, { status: 401 });
 		}
