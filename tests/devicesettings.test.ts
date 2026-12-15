@@ -6,13 +6,13 @@ const store = (o: Record<string, string>) => ({ getItem: (k: string) => o[k] ?? 
 describe('readDeviceSettings', () => {
 	it('defaults to full prayers, car music on, first track', () => {
 		expect(readDeviceSettings(store({}))).toEqual({
-			titlesOnly: false, musicOn: true, musicShuffle: false, musicTrack: '1.m4a'
+			titlesOnly: false, carText: false, musicOn: true, musicShuffle: false, musicTrack: '1.m4a'
 		});
 	});
 
 	it('reuses the existing web music preferences', () => {
 		const s = readDeviceSettings(store({ carMusic: '0', musicShuffle: '1', musicTrack: '4.m4a', carTitlesOnly: '1' }));
-		expect(s).toEqual({ titlesOnly: true, musicOn: false, musicShuffle: true, musicTrack: '4.m4a' });
+		expect(s).toEqual({ titlesOnly: true, carText: false, musicOn: false, musicShuffle: true, musicTrack: '4.m4a' });
 	});
 
 	it('falls back to the first track when the stored one is unknown', () => {

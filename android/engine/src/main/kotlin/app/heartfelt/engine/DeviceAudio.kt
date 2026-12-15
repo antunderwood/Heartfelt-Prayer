@@ -6,6 +6,8 @@ import org.json.JSONObject
 /** Per-device settings mirrored from the phone UI (src/lib/devicesettings.ts). */
 data class DeviceSettings(
     val titlesOnly: Boolean = false,
+    /** Show the sentence being read on the car screen (Auto shows only a line or two of it). */
+    val carText: Boolean = false,
     val musicOn: Boolean = true,
     val musicShuffle: Boolean = false,
     val musicTrack: String = TRACKS.first(),
@@ -21,6 +23,7 @@ data class DeviceSettings(
             val o = try { JSONObject(json ?: return DeviceSettings()) } catch (e: Exception) { return DeviceSettings() }
             return DeviceSettings(
                 titlesOnly = o.optBoolean("titlesOnly", false),
+                carText = o.optBoolean("carText", false),
                 musicOn = o.optBoolean("musicOn", true),
                 musicShuffle = o.optBoolean("musicShuffle", false),
                 musicTrack = o.optString("musicTrack").takeIf { it in TRACKS } ?: TRACKS.first(),
