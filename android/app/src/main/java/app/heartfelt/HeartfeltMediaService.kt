@@ -333,7 +333,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         val b = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
         d.setBounds(0, 0, 128, 128); d.draw(android.graphics.Canvas(b)); b
     }
-    /** Transparent white glyph: the car tints folder icons. */
+    /** Brand orange on transparent: the car does not reliably tint these, so white vanished on a light screen. */
     private fun settingIcon(setting: CarSetting): android.graphics.Bitmap {
         val res = when (setting) {
             CarSetting.Words -> R.drawable.ic_words
@@ -344,6 +344,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         val d = ContextCompat.getDrawable(this, res)!!
         val b = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(b)
+        d.mutate().setTint(0xFFE2643A.toInt())
         d.setBounds(0, 0, 128, 128); d.draw(c)
         return b
     }
