@@ -100,7 +100,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
     /** A settings row, as the car lists it. It stays tappable (a row with no flags was reported by the car as "failed to get selection"); where the host supports it, it also has an On/Off button that flips it without leaving the list. */
     private fun item(n: BrowseNode): MediaItem {
         val setting = CarSetting.entries.firstOrNull { n.id == "setting:${it.id}" }
-        val icon = when { n.id == BrowseTree.SETTINGS -> cogIcon; n.browsable -> folderIcon; else -> browseIcon }
+        val icon = when { n.id == BrowseTree.SETTINGS -> cogIcon; n.browsable -> folderIcon; else -> setting?.let { settingIcon(it) } ?: browseIcon }
         val d = MediaDescriptionCompat.Builder().setMediaId(n.id).setTitle(n.title).setIconBitmap(icon)
         if (setting != null && browseActions) {
             val on = deviceSettings(this).isOn(setting)
@@ -184,9 +184,25 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         notifyChildrenChanged(BrowseTree.SETTINGS)
     }
 
+    /** The car shows "Getting your selection..." until the playback state answers a tapped row, so answer a settings tap, then put the real state back. */
+    private fun confirmToggle(setting: CarSetting) {
+        val message = "${setting.label}: ${if (deviceSettings(this).isOn(setting)) "On" else "Off"}"
+        session.setPlaybackState(
+            PlaybackStateCompat.Builder()
+                .setActions(PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID)
+                .setState(PlaybackStateCompat.STATE_ERROR, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, 0f)
+                .setErrorMessage(PlaybackStateCompat.ERROR_CODE_APP_ERROR, message)
+                .build()
+        )
+        Handler(Looper.getMainLooper()).postDelayed({ publish(player.state) }, 2000)
+    }
+
     private fun startRequest(request: PlayRequest?) {
         if (request == null) return
-        if (request is PlayRequest.Toggle) return toggleSetting(request.setting)
+        if (request is PlayRequest.Toggle) {
+            toggleSetting(request.setting)
+            return confirmToggle(request.setting)
+        }
         settings = deviceSettings(this)
         if (!MusicPolicy.sessionLive(player.state)) musicOn = settings.musicOn // a fresh session starts from the setting; a restart keeps the button
         val seq = ++requestSeq
@@ -314,6 +330,21 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         val d = ContextCompat.getDrawable(this, R.drawable.ic_settings)!!
         val b = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
         d.setBounds(0, 0, 128, 128); d.draw(android.graphics.Canvas(b)); b
+    }
+    /** White glyph on brand midnight: these rows are not tinted by the car, so they must read on light and dark. */
+    private fun settingIcon(setting: CarSetting): android.graphics.Bitmap {
+        val res = when (setting) {
+            CarSetting.Words -> R.drawable.ic_words
+            CarSetting.TitlesOnly -> R.drawable.ic_titles
+            CarSetting.Music -> R.drawable.ic_music_on
+            CarSetting.MusicShuffle -> R.drawable.ic_shuffle
+        }
+        val d = ContextCompat.getDrawable(this, res)!!
+        val b = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        c.drawColor(0xFF161026.toInt())
+        d.setBounds(24, 24, 104, 104); d.draw(c)
+        return b
     }
     private val artwork by lazy { android.graphics.BitmapFactory.decodeResource(resources, R.drawable.artwork) }
 
