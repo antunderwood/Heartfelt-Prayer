@@ -23,6 +23,7 @@ import androidx.media.AudioAttributesCompat
 import androidx.media.AudioFocusRequestCompat
 import androidx.media.AudioManagerCompat
 import androidx.media.MediaBrowserServiceCompat
+import androidx.media.utils.MediaConstants
 import app.heartfelt.crypto.HeartfeltCrypto
 import app.heartfelt.engine.*
 import java.time.LocalDate
@@ -75,8 +76,55 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
 
     // ---- browsing ----
 
-    override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot? =
-        if (callerAllowed(clientPackageName, clientUid)) BrowserRoot(BrowseTree.ROOT, null) else null
+    /** True when the car host can show buttons on browse rows. Then settings rows get an On/Off button and the list stays put. */
+    private var browseActions = false
+
+    override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot? {
+        if (!callerAllowed(clientPackageName, clientUid)) return null
+        browseActions = (rootHints?.getInt(MediaConstants.BROWSER_ROOT_HINTS_KEY_CUSTOM_BROWSER_ACTION_LIMIT, 0) ?: 0) > 0
+        val extras = if (browseActions) Bundle().apply {
+            putParcelableArrayList(MediaConstants.BROWSER_SERVICE_EXTRAS_KEY_CUSTOM_BROWSER_ACTION_ROOT_LIST, arrayListOf(
+                browseAction(ACTION_TURN_ON, "Turn on", "ic_toggle_off"), // the button shows what pressing does
+                browseAction(ACTION_TURN_OFF, "Turn off", "ic_toggle_on"),
+            ))
+        } else null
+        return BrowserRoot(BrowseTree.ROOT, extras)
+    }
+
+    private fun browseAction(id: String, label: String, icon: String) = Bundle().apply {
+        putString(MediaConstants.EXTRAS_KEY_CUSTOM_BROWSER_ACTION_ID, id)
+        putString(MediaConstants.EXTRAS_KEY_CUSTOM_BROWSER_ACTION_LABEL, label)
+        putString(MediaConstants.EXTRAS_KEY_CUSTOM_BROWSER_ACTION_ICON_URI, "android.resource://$packageName/drawable/$icon")
+    }
+
+    /** A settings row, as the car lists it: with an On/Off button when the host supports that, else a tap-to-flip row. */
+    private fun item(n: BrowseNode): MediaItem {
+        val setting = CarSetting.entries.firstOrNull { n.id == "setting:${it.id}" }
+        val icon = when { n.id == BrowseTree.SETTINGS -> cogIcon; n.browsable -> folderIcon; else -> browseIcon }
+        val d = MediaDescriptionCompat.Builder().setMediaId(n.id).setTitle(n.title).setIconBitmap(icon)
+        if (setting != null && browseActions) {
+            val on = deviceSettings(this).isOn(setting)
+            d.setExtras(Bundle().apply {
+                putStringArrayList(MediaConstants.DESCRIPTION_EXTRAS_KEY_CUSTOM_BROWSER_ACTION_ID_LIST, arrayListOf(if (on) ACTION_TURN_OFF else ACTION_TURN_ON))
+            })
+            return MediaItem(d.build(), 0) // no tap action of its own: pressing the button flips it and the list stays
+        }
+        return MediaItem(d.build(), (if (n.playable) MediaItem.FLAG_PLAYABLE else 0) or (if (n.browsable) MediaItem.FLAG_BROWSABLE else 0))
+    }
+
+    override fun onLoadItem(itemId: String, result: Result<MediaItem>) {
+        val node = buildTree().children(BrowseTree.SETTINGS)?.firstOrNull { it.id == itemId }
+        result.sendResult(node?.let { item(it) })
+    }
+
+    override fun onCustomAction(action: String, extras: Bundle?, result: Result<Bundle>) {
+        val itemId = extras?.getString(MediaConstants.EXTRAS_KEY_CUSTOM_BROWSER_ACTION_MEDIA_ITEM_ID)
+        val setting = CarSetting.entries.firstOrNull { itemId == "setting:${it.id}" }
+        if (setting == null || (action != ACTION_TURN_ON && action != ACTION_TURN_OFF)) return result.sendError(Bundle())
+        val wantOn = action == ACTION_TURN_ON
+        if (deviceSettings(this).isOn(setting) != wantOn) toggleSetting(setting)
+        result.sendResult(Bundle().apply { putString(MediaConstants.EXTRAS_KEY_CUSTOM_BROWSER_ACTION_RESULT_REFRESH_ITEM, itemId) })
+    }
 
     /** Set and Tag names are private, so only this app, the system and the car host may browse. */
     private fun callerAllowed(pkg: String, uid: Int): Boolean {
@@ -86,10 +134,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
 
     override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaItem>>) {
         val nodes = buildTree().children(parentId).orEmpty()
-        result.sendResult(nodes.map { n ->
-            val d = MediaDescriptionCompat.Builder().setMediaId(n.id).setTitle(n.title).setIconBitmap(if (n.browsable) folderIcon else browseIcon).build()
-            MediaItem(d, (if (n.playable) MediaItem.FLAG_PLAYABLE else 0) or (if (n.browsable) MediaItem.FLAG_BROWSABLE else 0))
-        }.toMutableList())
+        result.sendResult(nodes.map { item(it) }.toMutableList())
     }
 
     private fun today() = LocalDate.now(ZoneOffset.UTC).toString() // same UTC date the web asks /api/reading for
@@ -156,7 +201,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
                 session.setShuffleMode(if (request.shuffle) PlaybackStateCompat.SHUFFLE_MODE_ALL else PlaybackStateCompat.SHUFFLE_MODE_NONE)
                 val cache = cacheStore(this).load()?.forDate(today())
                 if (cache == null) return player.startNotice(NOTICE_NEEDS_SYNC)
-                if (request.source == Source.TodaysReading && !cache.dailyReading.hasContent()) {
+                if (request.source.isReading && !cache.dailyReading.hasContent()) {
                     // the phone has not synced today's reading (or the lectionary was down then): ask the site directly
                     Thread {
                         val fresh = ReadingFetcher.fetch(this, today())
@@ -220,7 +265,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         session.setMetadata(
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, if (state == PlayerState.Finished) "All prayed for" else title ?: "Heartfelt")
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, (if (settings.carText) player.spoken else null) ?: "Heartfelt")
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, (if (settings.carText) player.spoken?.takeIf { it != title } else null) ?: "Heartfelt") // never the title twice
                 .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, initialsArt(title) ?: artwork) // the car's now-playing picture
                 .build()
         )
@@ -263,6 +308,11 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
     // The car tints folder icons, so an opaque picture shows as a white square: give it a transparent glyph.
     private val folderIcon by lazy {
         val d = ContextCompat.getDrawable(this, R.drawable.ic_notification)!!
+        val b = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, 128, 128); d.draw(android.graphics.Canvas(b)); b
+    }
+    private val cogIcon by lazy {
+        val d = ContextCompat.getDrawable(this, R.drawable.ic_settings)!!
         val b = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
         d.setBounds(0, 0, 128, 128); d.draw(android.graphics.Canvas(b)); b
     }
@@ -350,6 +400,8 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
     private companion object {
         const val CHANNEL = "playback"
         const val MUTE_MUSIC = "mute_music"
+        const val ACTION_TURN_ON = "turn_on"
+        const val ACTION_TURN_OFF = "turn_off"
         const val NOTIFICATION_ID = 1
         val ALLOWED_CALLERS = setOf(
             "com.google.android.projection.gearhead", // Android Auto, and the Desktop Head Unit

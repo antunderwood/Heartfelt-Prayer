@@ -21,11 +21,11 @@ class SpokenSessionEngine(private val decryptor: PrayerDecryptor, private val ra
 
     fun open(cache: SessionCache, source: Source, settings: SessionSettings): SpokenSession {
         var units: List<() -> List<SessionItem>> = when (source) {
-            Source.TodaysReading -> readingUnits(cache)
+            Source.TodaysReading, is Source.ReadingPart -> readingUnits(cache, source)
             else -> prayerUnits(cache, source)
         }
         // Shuffle a pass without repeats; reading is a fixed order.
-        if (settings.shuffle && source != Source.TodaysReading) units = units.shuffled(random)
+        if (settings.shuffle && !source.isReading) units = units.shuffled(random)
         return SpokenSession(units, settings)
     }
 
@@ -42,7 +42,7 @@ class SpokenSessionEngine(private val decryptor: PrayerDecryptor, private val ra
                 val tagged = cache.prayerTags.filter { it.tagId == source.tagId }.map { it.prayerId }.toSet()
                 prayable.filter { it.id in tagged }.sortedBy { it.position }
             }
-            Source.TodaysReading -> error("unreachable")
+            Source.TodaysReading, is Source.ReadingPart -> error("unreachable")
         }
         if (ordered.isEmpty()) return listOf { listOf(SessionItem.Speak(NOTICE_NOTHING_TO_PRAY, SpeechKind.Notice)) }
         return ordered.map { p -> { prayerItems(p) } }
@@ -59,16 +59,21 @@ class SpokenSessionEngine(private val decryptor: PrayerDecryptor, private val ra
         listOf(SessionItem.Speak(NOTICE_UNREADABLE, SpeechKind.Notice))
     }
 
-    private fun readingUnits(cache: SessionCache): List<() -> List<SessionItem>> {
-        val mode = dailyReadingMode(cache.readingPrefs)
+    private fun readingUnits(cache: SessionCache, source: Source): List<() -> List<SessionItem>> {
         val daily = cache.dailyReading
         val units = mutableListOf<List<SessionItem>>()
-        if (mode != ReadingMode.Full) daily?.verseOfDay?.let { units += readingItems("Verse of the day", it) }
-        if (mode != ReadingMode.Verse) {
-            daily?.readings.orEmpty()
-                .filter { cache.readingPrefs[it.type] != false }
-                .sortedBy { SECTION_ORDER.indexOf(it.type).let { i -> if (i < 0) 99 else i } }
-                .forEach { units += readingItems(sectionLabel(it.type), it) }
+        val part = (source as? Source.ReadingPart)?.key
+        if (part == null) {
+            // the whole reading follows the person's Settings choices
+            val mode = dailyReadingMode(cache.readingPrefs)
+            if (mode != ReadingMode.Full) daily?.verseOfDay?.let { units += readingItems("Verse of the day", it) }
+            if (mode != ReadingMode.Verse) {
+                ordered(daily).filter { cache.readingPrefs[it.type] != false }.forEach { units += readingItems(sectionLabel(it.type), it) }
+            }
+        } else {
+            // a part picked in the car is wanted whatever Settings hide
+            if (part == "verse") daily?.verseOfDay?.let { units += readingItems("Verse of the day", it) }
+            else ordered(daily).filter { part == "lectionary" || it.type == part }.forEach { units += readingItems(sectionLabel(it.type), it) }
         }
         if (units.isEmpty()) units += listOf(listOf(SessionItem.Speak(NOTICE_NO_READING, SpeechKind.Notice)))
         return units.map { items -> { items } }
@@ -157,11 +162,15 @@ fun dailyReadingMode(prefs: Map<String, Boolean>): ReadingMode {
     }
 }
 
+/** The day's lectionary sections in reading order. */
+fun ordered(daily: DailyReading?): List<ReadingSection> =
+    daily?.readings.orEmpty().sortedBy { SECTION_ORDER.indexOf(it.type).let { i -> if (i < 0) 99 else i } }
+
 private val SECTION_ORDER = listOf(
     "first", "old_testament", "psalm", "morning_psalm", "evening_psalm", "second", "new_testament", "gospel",
 )
 
-private fun sectionLabel(type: String): String = when (type) {
+fun sectionLabel(type: String): String = when (type) {
     "first" -> "First Reading"
     "old_testament" -> "Old Testament"
     "psalm" -> "Psalm"

@@ -59,7 +59,11 @@ sealed interface Source {
     data class InSet(val setId: String) : Source
     data class WithTag(val tagId: String) : Source
     data object TodaysReading : Source
+    /** One part of today's reading chosen by hand: "verse", "lectionary" (all Bible readings) or one section type such as "psalm". */
+    data class ReadingPart(val key: String) : Source
 }
+
+val Source.isReading: Boolean get() = this is Source.TodaysReading || this is Source.ReadingPart
 
 data class SessionSettings(
     val titlesOnly: Boolean = false,
