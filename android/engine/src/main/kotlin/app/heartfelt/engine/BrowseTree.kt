@@ -7,6 +7,8 @@ data class BrowseNode(val id: String, val title: String, val playable: Boolean, 
 
 sealed interface PlayRequest {
     data class Pray(val source: Source, val shuffle: Boolean) : PlayRequest
+    /** Flip one car setting; nothing is spoken or started. */
+    data class Toggle(val setting: CarSetting) : PlayRequest
     /** Speak one message, used when the car is not set up yet. */
     data class Notice(val text: String) : PlayRequest
 }
@@ -16,12 +18,14 @@ sealed interface PlayRequest {
  * each Tag. [cache] is null when nothing has been synced; [names] is null when the Account key is
  * not on this phone. Names are decrypted here, per browse, and not kept.
  */
-class BrowseTree(private val cache: SessionCache?, private val names: NameDecryptor?) {
+class BrowseTree(private val cache: SessionCache?, private val names: NameDecryptor?, private val settings: DeviceSettings = DeviceSettings()) {
     companion object {
         const val ROOT = "root"
         private const val SETS = "sets"
         private const val TAGS = "tags"
         private const val PRAY = "pray"
+        const val SETTINGS = "settings"
+        private const val SETTING = "setting:"
         private const val DIR = "dir:"
         private const val SHUFFLED = ":shuffled"
         private const val NOTICE = "notice:"
@@ -47,7 +51,9 @@ class BrowseTree(private val cache: SessionCache?, private val names: NameDecryp
             add(folder(PRAY, "Start praying"))
             if (notice == null && sets.isNotEmpty()) add(folder(SETS, "Sets"))
             if (notice == null && tags.isNotEmpty()) add(folder(TAGS, "Tags"))
+            add(folder(SETTINGS, "Settings"))
         }
+        parentId == SETTINGS -> CarSetting.entries.map { play(SETTING + it.id, "${it.label}: ${if (settings.isOn(it)) "On" else "Off"}") }
         parentId == PRAY -> notice?.let { listOf(play(NOTICE + it, it)) }
             ?: listOf(play("reading", "Today's reading"), play("all", "All prayers in order"), play("shuffle", "All prayers shuffled"))
         notice != null -> null
@@ -63,6 +69,7 @@ class BrowseTree(private val cache: SessionCache?, private val names: NameDecryp
     private fun play(id: String, title: String) = BrowseNode(id, title, playable = true, browsable = false)
 
     fun resolve(mediaId: String): PlayRequest? = when {
+        mediaId.startsWith(SETTING) -> CarSetting.entries.firstOrNull { it.id == mediaId.removePrefix(SETTING) }?.let { PlayRequest.Toggle(it) }
         mediaId.startsWith(NOTICE) -> PlayRequest.Notice(mediaId.removePrefix(NOTICE))
         notice != null -> null
         mediaId == "all" -> PlayRequest.Pray(Source.All, false)

@@ -235,7 +235,7 @@
 	<div class="card block">
 		<h2>Android Auto</h2>
 		<p class="muted small">
-			In the car, play reads each prayer and moves on by itself. Pause, then use next and previous to move between prayers.
+			In the car, play reads each prayer and moves on by itself. While paused, next and previous read one prayer at a time. These switches are also on the car's own Settings screen.
 		</p>
 		<fieldset>
 			<legend class="sr-only">Android Auto</legend>

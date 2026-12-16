@@ -16,14 +16,14 @@ class BrowseTreeTest {
 
     @Test fun rootMirrorsThePrayPage() {
         val t = tree(cache(sets = listOf(CachedName("s1", "ct:Morning", 0)), tags = listOf(CachedName("t1", "ct:Family"))))
-        assertEquals(listOf("Start praying", "Sets", "Tags"), t.titles())
+        assertEquals(listOf("Start praying", "Sets", "Tags", "Settings"), t.titles())
         assertEquals(listOf("Today's reading", "All prayers in order", "All prayers shuffled"), t.titles("pray"))
         assertEquals(listOf("Morning"), t.titles("sets"))
         assertEquals(listOf("Family"), t.titles("tags"))
     }
 
     @Test fun emptyGroupsAreLeftOut() {
-        assertEquals(listOf("Start praying"), tree().titles())
+        assertEquals(listOf("Start praying", "Settings"), tree().titles())
     }
 
     @Test fun setsFollowTheirPositionAndTagsAreAlphabetical() {
@@ -77,5 +77,32 @@ class BrowseTreeTest {
 
     @Test fun unknownParentHasNoChildren() {
         assertNull(tree().children("set:s1"))
+    }
+
+    @Test fun settingsFolderShowsEachSwitchAndItsState() {
+        val t = BrowseTree(cache(), names, DeviceSettings(carText = true, musicOn = false))
+        assertEquals(
+            listOf("Show words being read: On", "Read titles only: Off", "Music in the car: Off", "Shuffle music: Off"),
+            t.titles("settings"),
+        )
+    }
+
+    @Test fun pickingASettingResolvesToAToggle() {
+        val t = tree()
+        assertEquals(PlayRequest.Toggle(CarSetting.Music), t.resolve("setting:music"))
+        assertNull(t.resolve("setting:nonsense"))
+        assertEquals(DeviceSettings(musicOn = false), DeviceSettings().toggled(CarSetting.Music))
+        assertEquals(DeviceSettings(), DeviceSettings().toggled(CarSetting.Words).toggled(CarSetting.Words))
+    }
+
+    @Test fun settingsStayReachableBeforeSignIn() {
+        val t = tree(c = null, n = null)
+        assertTrue("Settings" in t.titles())
+        assertEquals(4, t.children("settings")!!.size)
+    }
+
+    @Test fun settingsRoundTripThroughJson() {
+        val s = DeviceSettings(titlesOnly = true, carText = true, musicOn = false, musicShuffle = true, musicTrack = "3.m4a")
+        assertEquals(s, DeviceSettings.parse(s.toJson()))
     }
 }

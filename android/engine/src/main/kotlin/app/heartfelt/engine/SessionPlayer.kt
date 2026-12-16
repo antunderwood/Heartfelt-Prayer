@@ -17,7 +17,7 @@ enum class PlayerState { Idle, Speaking, Pausing, Paused, Finished }
 /**
  * Drives a [SpokenSession] through a [Speaker] and a [Scheduler]. Pure Kotlin: the Android service
  * supplies TextToSpeech and a Handler. All calls must come from one thread (the main thread).
- * While playing, prayers advance by themselves; while paused, next and previous only move the place and nothing is spoken until play. TextToSpeech cannot pause mid-sentence, so resuming repeats the utterance that was interrupted.
+ * While playing, prayers advance by themselves. While paused, next and previous read that one prayer and then hold (paused) until play, which carries on from there. TextToSpeech cannot pause mid-sentence, so resuming repeats the utterance that was interrupted.
  */
 class SessionPlayer(
     private val speaker: Speaker,
@@ -31,16 +31,19 @@ class SessionPlayer(
     private var items: List<SessionItem> = emptyList()
     private var index = 0
     private var title: String? = null
-    /** The text being spoken right now, for a screen that shows it; null in pauses and when silent. */
+    /** The last text spoken, for a screen that shows it. It stays through pauses so the prayer stays visible; null only when no session is live. */
     var spoken: String? = null
         private set
     private var timer: Cancelable? = null
     /** Bumped on every transition so late callbacks from superseded utterances are ignored. */
     private var generation = 0
     private var resumeTo = PlayerState.Speaking
+    /** True after next or previous pressed while paused: read this prayer, then stay paused instead of moving on. */
+    private var holding = false
 
     fun start(session: SpokenSession) {
         halt()
+        holding = false
         this.session = session
         load(session.next())
     }
@@ -52,18 +55,13 @@ class SessionPlayer(
 
     fun previous() = step { session!!.previous() }
 
-    /** Move to another prayer: speak it if playing, just select it (and show its title) if paused. */
+    /** Move to another prayer and read it. If paused, it is read once and then held; if playing, playing carries on. */
     private fun step(unit: () -> List<SessionItem>?) {
         if (!active) return
         val wasPaused = state == PlayerState.Paused
         halt()
-        if (!wasPaused) return load(unit())
-        val u = unit()
-        if (u == null) return load(null)
-        items = u; index = 0
-        title = u.filterIsInstance<SessionItem.Speak>().firstOrNull()?.text
-        resumeTo = PlayerState.Speaking
-        set(PlayerState.Paused)
+        holding = wasPaused
+        load(unit())
     }
 
     fun pause() {
@@ -75,11 +73,13 @@ class SessionPlayer(
 
     fun resume() {
         if (state != PlayerState.Paused) return
+        holding = false
         run()
     }
 
     fun stop() {
         halt()
+        holding = false
         session = null
         items = emptyList()
         set(PlayerState.Idle, null)
@@ -116,6 +116,7 @@ class SessionPlayer(
                 speaker.speak(item.text) { if (gen == generation) { index++; run() } }
             }
             is SessionItem.Pause -> {
+                if (holding) { index = items.size; return set(PlayerState.Paused) } // manual step: read once, then wait for play
                 set(PlayerState.Pausing)
                 timer = scheduler.schedule(item.millis) { if (gen == generation) { timer = null; index++; run() } }
             }
@@ -123,7 +124,7 @@ class SessionPlayer(
     }
 
     private fun set(s: PlayerState, t: String? = title) {
-        if (s != PlayerState.Speaking) spoken = null
+        if (s == PlayerState.Idle || s == PlayerState.Finished) spoken = null
         state = s
         listener(s, t)
     }

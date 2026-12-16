@@ -48,7 +48,7 @@ A Prayer session read aloud, prayer by prayer, over quiet music, for use where t
 _Avoid_: Audio mode
 
 **Advancing**:
-How a Spoken session moves between prayers. While playing it advances by itself after a pause; while paused, next and previous only move the place, and nothing is spoken until play. There is no setting for this.
+How a Spoken session moves between prayers. While playing it advances by itself after a pause; while paused, next and previous read that one prayer and then hold until play. There is no setting for this.
 
 ## Relationships
 

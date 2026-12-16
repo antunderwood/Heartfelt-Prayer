@@ -97,7 +97,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
     private fun buildTree(): BrowseTree {
         val key = runCatching { KeyVault.load(this) }.getOrNull()
         val names = key?.let { k -> NameDecryptor { HeartfeltCrypto.decryptName(k, it) } }
-        return BrowseTree(cacheStore(this).load()?.forDate(today()), names)
+        return BrowseTree(cacheStore(this).load()?.forDate(today()), names, deviceSettings(this))
     }
 
     // ---- playing ----
@@ -127,8 +127,22 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         override fun onSkipToPrevious() = player.previous()
     }
 
+    /** A switch picked on the car's Settings screen: save it, apply it to what is playing, refresh the list. Nothing is started. */
+    private fun toggleSetting(setting: CarSetting) {
+        val updated = deviceSettings(this).toggled(setting)
+        saveDeviceSettings(this, updated)
+        settings = updated
+        when (setting) {
+            CarSetting.Music -> { musicOn = updated.musicOn; syncMusic() }
+            CarSetting.Words -> publish(player.state)
+            else -> {} // titles-only and music order apply from the next session or track
+        }
+        notifyChildrenChanged(BrowseTree.SETTINGS)
+    }
+
     private fun startRequest(request: PlayRequest?) {
         if (request == null) return
+        if (request is PlayRequest.Toggle) return toggleSetting(request.setting)
         settings = deviceSettings(this)
         if (!MusicPolicy.sessionLive(player.state)) musicOn = settings.musicOn // a fresh session starts from the setting; a restart keeps the button
         val seq = ++requestSeq
@@ -136,6 +150,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         heldByFocus = false; prayerHeldByFocus = false
         when (request) {
             is PlayRequest.Notice -> player.startNotice(request.text)
+            is PlayRequest.Toggle -> {} // handled above
             is PlayRequest.Pray -> {
                 lastSource = request.source
                 session.setShuffleMode(if (request.shuffle) PlaybackStateCompat.SHUFFLE_MODE_ALL else PlaybackStateCompat.SHUFFLE_MODE_NONE)
@@ -205,23 +220,12 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         session.setMetadata(
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, if (state == PlayerState.Finished) "All prayed for" else title ?: "Heartfelt")
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, (if (settings.carText) player.spoken else null) ?: statusLine(state))
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, (if (settings.carText) player.spoken else null) ?: "Heartfelt")
                 .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, initialsArt(title) ?: artwork) // the car's now-playing picture
                 .build()
         )
         // Music sits under the voice: duck while speaking, lift in the pauses.
         music.setVolume(musicVolume(state))
-    }
-
-    /** Plain-words status under the title: what the prayers are doing, and whether the music is on. */
-    private fun statusLine(state: PlayerState): String {
-        val prayers = when (state) {
-            PlayerState.Paused -> "Paused: use next and previous to move"
-            PlayerState.Finished -> "Finished"
-            PlayerState.Idle -> "Heartfelt"
-            else -> "Praying"
-        }
-        return if (MusicPolicy.sessionLive(state)) "$prayers · Music ${if (musicOn) "on" else "off"}" else prayers
     }
 
     private fun musicVolume(state: PlayerState) = MusicPolicy.volume(state == PlayerState.Speaking)
