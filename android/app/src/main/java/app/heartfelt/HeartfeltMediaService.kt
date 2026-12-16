@@ -100,14 +100,19 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
     /** A settings row, as the car lists it. It stays tappable (a row with no flags was reported by the car as "failed to get selection"); where the host supports it, it also has an On/Off button that flips it without leaving the list. */
     private fun item(n: BrowseNode): MediaItem {
         val setting = CarSetting.entries.firstOrNull { n.id == "setting:${it.id}" }
-        val icon = when { n.id == BrowseTree.SETTINGS -> cogIcon; n.browsable -> folderIcon; else -> browseIcon }
-        val d = MediaDescriptionCompat.Builder().setMediaId(n.id).setTitle(n.title).setIconBitmap(icon)
+        val icon = when { n.id == BrowseTree.SETTINGS -> cogIcon; n.browsable -> folderIcon; else -> setting?.let { settingIcon(it) } ?: browseIcon }
+        // Without in-list buttons a setting is a folder: a playable row would open the car's player screen.
+        val flip = setting?.takeUnless { browseActions }?.let { s ->
+            "$FLIP${s.id}:${!deviceSettings(this).isOn(s)}:${++flipSeq}".also { pendingFlips += it }
+        }
+        val d = MediaDescriptionCompat.Builder().setMediaId(flip ?: n.id).setTitle(n.title).setIconBitmap(icon)
         if (setting != null && browseActions) {
             val on = deviceSettings(this).isOn(setting)
             d.setExtras(Bundle().apply {
                 putStringArrayList(MediaConstants.DESCRIPTION_EXTRAS_KEY_CUSTOM_BROWSER_ACTION_ID_LIST, arrayListOf(if (on) ACTION_TURN_OFF else ACTION_TURN_ON))
             })
         }
+        if (flip != null) return MediaItem(d.build(), MediaItem.FLAG_BROWSABLE)
         return MediaItem(d.build(), (if (n.playable) MediaItem.FLAG_PLAYABLE else 0) or (if (n.browsable) MediaItem.FLAG_BROWSABLE else 0))
     }
 
@@ -131,7 +136,27 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         return pkg in ALLOWED_CALLERS && packageManager.getPackagesForUid(uid)?.contains(pkg) == true
     }
 
+    /** Setting rows not yet opened. Each applies once, so going Back over an old page never changes anything. */
+    private val pendingFlips = mutableSetOf<String>()
+    private var flipSeq = System.currentTimeMillis() // ids must not repeat after a restart
+
+    /**
+     * Opening a setting's folder sets it and shows one line saying so. One Back returns to the refreshed Settings list,
+     * so the car's back stack never grows past Settings > one setting.
+     */
+    private fun flip(id: String): MediaItem {
+        val (settingId, target) = id.removePrefix(FLIP).split(":")
+        val setting = CarSetting.entries.first { it.id == settingId }
+        if (pendingFlips.remove(id) && deviceSettings(this).isOn(setting) != target.toBoolean()) toggleSetting(setting)
+        val d = MediaDescriptionCompat.Builder().setMediaId("$id:done")
+            .setTitle("${setting.label}: ${if (deviceSettings(this).isOn(setting)) "On" else "Off"}")
+            .setSubtitle("Saved. Go back for Settings.")
+            .setIconBitmap(settingIcon(setting))
+        return MediaItem(d.build(), 0)
+    }
+
     override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaItem>>) {
+        if (parentId.startsWith(FLIP)) return result.sendResult(mutableListOf(flip(parentId)))
         val nodes = buildTree().children(parentId).orEmpty()
         result.sendResult(nodes.map { item(it) }.toMutableList())
     }
@@ -233,6 +258,11 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
                 syncMusic()
                 goForeground()
             }
+            // Read, then pray (as on the web's Today page): when the reading ends, go on to all prayers in order.
+            state == PlayerState.Finished && lastSource?.isReading == true && buildTree().resolve("all") != null -> {
+                lastSource = null
+                Handler(Looper.getMainLooper()).post { startRequest(buildTree().resolve("all")) }
+            }
             else -> { // Idle or Finished
                 music.stop()
                 abandonFocus()
@@ -314,6 +344,21 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         val d = ContextCompat.getDrawable(this, R.drawable.ic_settings)!!
         val b = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
         d.setBounds(0, 0, 128, 128); d.draw(android.graphics.Canvas(b)); b
+    }
+    /** The app icon's blue on transparent: the car does not reliably tint these, so white vanished on a light screen. */
+    private fun settingIcon(setting: CarSetting): android.graphics.Bitmap {
+        val res = when (setting) {
+            CarSetting.Words -> R.drawable.ic_words
+            CarSetting.TitlesOnly -> R.drawable.ic_titles
+            CarSetting.Music -> R.drawable.ic_music_on
+            CarSetting.MusicShuffle -> R.drawable.ic_shuffle
+        }
+        val d = ContextCompat.getDrawable(this, res)!!
+        val b = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        d.mutate().setTint(0xFF1D1F50.toInt())
+        d.setBounds(0, 0, 128, 128); d.draw(c)
+        return b
     }
     private val artwork by lazy { android.graphics.BitmapFactory.decodeResource(resources, R.drawable.artwork) }
 
@@ -397,6 +442,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
     }
 
     private companion object {
+        const val FLIP = "flip:"
         const val CHANNEL = "playback"
         const val MUTE_MUSIC = "mute_music"
         const val ACTION_TURN_ON = "turn_on"
