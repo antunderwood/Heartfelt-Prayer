@@ -97,7 +97,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         putString(MediaConstants.EXTRAS_KEY_CUSTOM_BROWSER_ACTION_ICON_URI, "android.resource://$packageName/drawable/$icon")
     }
 
-    /** A settings row, as the car lists it: with an On/Off button when the host supports that, else a tap-to-flip row. */
+    /** A settings row, as the car lists it. It stays tappable (a row with no flags was reported by the car as "failed to get selection"); where the host supports it, it also has an On/Off button that flips it without leaving the list. */
     private fun item(n: BrowseNode): MediaItem {
         val setting = CarSetting.entries.firstOrNull { n.id == "setting:${it.id}" }
         val icon = when { n.id == BrowseTree.SETTINGS -> cogIcon; n.browsable -> folderIcon; else -> browseIcon }
@@ -107,7 +107,6 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
             d.setExtras(Bundle().apply {
                 putStringArrayList(MediaConstants.DESCRIPTION_EXTRAS_KEY_CUSTOM_BROWSER_ACTION_ID_LIST, arrayListOf(if (on) ACTION_TURN_OFF else ACTION_TURN_ON))
             })
-            return MediaItem(d.build(), 0) // no tap action of its own: pressing the button flips it and the list stays
         }
         return MediaItem(d.build(), (if (n.playable) MediaItem.FLAG_PLAYABLE else 0) or (if (n.browsable) MediaItem.FLAG_BROWSABLE else 0))
     }
