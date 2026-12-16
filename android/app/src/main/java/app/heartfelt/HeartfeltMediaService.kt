@@ -50,6 +50,8 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
     private var prayerHeldByFocus = false // ...and it was the prayers it paused, so give them back after
     private var requestSeq = 0            // lets a slow reading fetch be superseded by a newer request
     private var lastSource: Source? = null
+    /** The car's shuffle button, kept across a reading so the prayers after it follow it. */
+    private var carShuffle = false
 
     override fun onCreate() {
         super.onCreate()
@@ -190,7 +192,9 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
             val on = mode == PlaybackStateCompat.SHUFFLE_MODE_ALL || mode == PlaybackStateCompat.SHUFFLE_MODE_GROUP
             session.setShuffleMode(if (on) PlaybackStateCompat.SHUFFLE_MODE_ALL else PlaybackStateCompat.SHUFFLE_MODE_NONE)
             // restart the same list in the new order (the speech engine cannot reorder what is already queued)
-            lastSource?.let { startRequest(PlayRequest.Pray(it, on)) }
+            carShuffle = on
+            // a reading is a fixed order: the button only decides how the prayers after it go
+            lastSource?.takeUnless { it.isReading }?.let { startRequest(PlayRequest.Pray(it, on)) }
         }
         override fun onSkipToNext() = player.next()
         override fun onSkipToPrevious() = player.previous()
@@ -222,7 +226,8 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
             is PlayRequest.Toggle -> {} // handled above
             is PlayRequest.Pray -> {
                 lastSource = request.source
-                session.setShuffleMode(if (request.shuffle) PlaybackStateCompat.SHUFFLE_MODE_ALL else PlaybackStateCompat.SHUFFLE_MODE_NONE)
+                if (!request.source.isReading) carShuffle = request.shuffle
+                session.setShuffleMode(if (carShuffle) PlaybackStateCompat.SHUFFLE_MODE_ALL else PlaybackStateCompat.SHUFFLE_MODE_NONE)
                 val cache = cacheStore(this).load()?.forDate(today())
                 if (cache == null) return player.startNotice(NOTICE_NEEDS_SYNC)
                 if (request.source.isReading && !cache.dailyReading.hasContent()) {
@@ -260,8 +265,9 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
             }
             // Read, then pray (as on the web's Today page): when the reading ends, go on to all prayers in order.
             state == PlayerState.Finished && lastSource?.isReading == true && buildTree().resolve("all") != null -> {
+                val next = if (carShuffle) "shuffle" else "all"
                 lastSource = null
-                Handler(Looper.getMainLooper()).post { startRequest(buildTree().resolve("all")) }
+                Handler(Looper.getMainLooper()).post { startRequest(buildTree().resolve(next)) }
             }
             else -> { // Idle or Finished
                 music.stop()
