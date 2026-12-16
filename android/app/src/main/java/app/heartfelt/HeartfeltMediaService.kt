@@ -184,17 +184,25 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         notifyChildrenChanged(BrowseTree.SETTINGS)
     }
 
-    /** The car shows "Getting your selection..." until the playback state answers a tapped row, so answer a settings tap, then put the real state back. */
+    /**
+     * A tapped row leaves the car loading until it gets a playable state, then it says "Could not load your selection".
+     * So when nothing is playing, answer with a paused screen titled with the new value; Back returns to Settings.
+     */
     private fun confirmToggle(setting: CarSetting) {
-        val message = "${setting.label}: ${if (deviceSettings(this).isOn(setting)) "On" else "Off"}"
+        if (MusicPolicy.sessionLive(player.state)) return publish(player.state)
+        session.setMetadata(
+            MediaMetadataCompat.Builder()
+                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, "${setting.label}: ${if (deviceSettings(this).isOn(setting)) "On" else "Off"}")
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Heartfelt")
+                .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, settingIcon(setting))
+                .build()
+        )
         session.setPlaybackState(
             PlaybackStateCompat.Builder()
                 .setActions(PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID)
-                .setState(PlaybackStateCompat.STATE_ERROR, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, 0f)
-                .setErrorMessage(PlaybackStateCompat.ERROR_CODE_APP_ERROR, message)
+                .setState(PlaybackStateCompat.STATE_PAUSED, 0, 0f)
                 .build()
         )
-        Handler(Looper.getMainLooper()).postDelayed({ publish(player.state) }, 2000)
     }
 
     private fun startRequest(request: PlayRequest?) {
