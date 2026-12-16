@@ -14,6 +14,25 @@ data class DeviceSettings(
 ) {
     fun toSessionSettings(shuffle: Boolean = false) = SessionSettings(titlesOnly, shuffle)
 
+    fun isOn(s: CarSetting) = when (s) {
+        CarSetting.Words -> carText
+        CarSetting.TitlesOnly -> titlesOnly
+        CarSetting.Music -> musicOn
+        CarSetting.MusicShuffle -> musicShuffle
+    }
+
+    fun toggled(s: CarSetting) = when (s) {
+        CarSetting.Words -> copy(carText = !carText)
+        CarSetting.TitlesOnly -> copy(titlesOnly = !titlesOnly)
+        CarSetting.Music -> copy(musicOn = !musicOn)
+        CarSetting.MusicShuffle -> copy(musicShuffle = !musicShuffle)
+    }
+
+    /** The same shape the web sends, so the phone can read back what was changed in the car. */
+    fun toJson(): String = JSONObject()
+        .put("titlesOnly", titlesOnly).put("carText", carText).put("musicOn", musicOn)
+        .put("musicShuffle", musicShuffle).put("musicTrack", musicTrack).toString()
+
     companion object {
         /** Bundled tracks, 1.m4a to 9.m4a, the same files the web player uses. */
         val TRACKS: List<String> = (1..9).map { "$it.m4a" }
@@ -30,6 +49,14 @@ data class DeviceSettings(
             )
         }
     }
+}
+
+/** The switches offered on the car's own Settings screen. */
+enum class CarSetting(val id: String, val label: String) {
+    Words("words", "Show words being read"),
+    TitlesOnly("titles", "Read titles only"),
+    Music("music", "Music in the car"),
+    MusicShuffle("shuffle", "Shuffle music"),
 }
 
 enum class FocusChange { Gain, Loss, LossTransient, LossTransientCanDuck }

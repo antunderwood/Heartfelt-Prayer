@@ -50,33 +50,49 @@ class SessionPlayerTest {
         assertEquals("Alpha", events.last().second)
     }
 
-    @Test fun nextWhilePausedSelectsWithoutSpeaking() {
+    @Test fun nextWhilePausedReadsThatPrayerThenHolds() {
         player.start(open()); speaker.finish() // speaking Alpha's body
         player.pause()
-        val spokenBefore = speaker.spoken.size
         player.next()
-        assertEquals(PlayerState.Paused, player.state)
-        assertEquals("Beta", events.last().second)
-        assertEquals(spokenBefore, speaker.spoken.size)
-        player.resume()
-        assertEquals("Beta", speaker.spoken.last())
+        assertEquals("Beta", speaker.spoken.last()) // it is read straight away
         assertEquals(PlayerState.Speaking, player.state)
+        speaker.finish(); speaker.finish() // title, then body
+        assertEquals(PlayerState.Paused, player.state) // and it does not move on by itself
+        assertNull(scheduler.pending)
     }
 
-    @Test fun previousWhilePausedGoesBackAndWaits() {
+    @Test fun playAfterAHeldPrayerCarriesOnAutomatically() {
+        player.start(open()); player.pause()
+        player.previous() // Alpha, read once and held
+        speaker.finish(); speaker.finish()
+        assertEquals(PlayerState.Paused, player.state)
+        player.resume()
+        assertEquals("Beta", speaker.spoken.last())
+        speaker.finish(); speaker.finish()
+        assertEquals(PlayerState.Pausing, player.state) // auto-advance is back
+    }
+
+    @Test fun previousWhilePausedReadsTheEarlierPrayer() {
         player.start(open()); speaker.finish(); speaker.finish(); scheduler.fire() // now on Beta
         player.pause()
         player.previous()
-        assertEquals("Alpha", events.last().second)
-        assertEquals(PlayerState.Paused, player.state)
-        player.resume()
         assertEquals("Alpha", speaker.spoken.last())
+        assertEquals(PlayerState.Speaking, player.state)
     }
 
     @Test fun nextWhilePausedPastTheEndFinishes() {
         player.start(open()); player.pause()
-        player.next(); player.next()
+        player.next(); speaker.finish(); speaker.finish() // Beta, held
+        player.next()
         assertEquals(PlayerState.Finished, player.state)
+    }
+
+    @Test fun theLastSentenceStaysOnScreenThroughThePause() {
+        player.start(open()); speaker.finish(); speaker.finish()
+        assertEquals(PlayerState.Pausing, player.state)
+        assertEquals("a body", player.spoken)
+        player.stop()
+        assertNull(player.spoken)
     }
 
     @Test fun nextSkipsTheRestOfThePrayer() {
