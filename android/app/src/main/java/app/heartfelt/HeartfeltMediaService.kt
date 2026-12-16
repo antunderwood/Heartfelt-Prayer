@@ -258,6 +258,11 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
                 syncMusic()
                 goForeground()
             }
+            // Read, then pray (as on the web's Today page): when the reading ends, go on to all prayers in order.
+            state == PlayerState.Finished && lastSource?.isReading == true && buildTree().resolve("all") != null -> {
+                lastSource = null
+                Handler(Looper.getMainLooper()).post { startRequest(buildTree().resolve("all")) }
+            }
             else -> { // Idle or Finished
                 music.stop()
                 abandonFocus()
