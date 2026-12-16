@@ -24,6 +24,7 @@ class BrowseTree(private val cache: SessionCache?, private val names: NameDecryp
         private const val SETS = "sets"
         private const val TAGS = "tags"
         private const val PRAY = "pray"
+        private const val READING = "readingmenu"
         const val SETTINGS = "settings"
         private const val SETTING = "setting:"
         private const val DIR = "dir:"
@@ -55,13 +56,23 @@ class BrowseTree(private val cache: SessionCache?, private val names: NameDecryp
         }
         parentId == SETTINGS -> CarSetting.entries.map { play(SETTING + it.id, "${it.label}: ${if (settings.isOn(it)) "On" else "Off"}") }
         parentId == PRAY -> notice?.let { listOf(play(NOTICE + it, it)) }
-            ?: listOf(play("reading", "Today's reading"), play("all", "All prayers in order"), play("shuffle", "All prayers shuffled"))
+            ?: listOf(folder(READING, "Today's reading"), play("all", "All prayers in order"), play("shuffle", "All prayers shuffled"))
         notice != null -> null
+        parentId == READING -> readingChoices()
         parentId == SETS -> sets.map { (id, n) -> folder("$DIR" + "set:$id", n) }
         parentId == TAGS -> tags.map { (id, n) -> folder("$DIR" + "tag:$id", n) }
         parentId.startsWith(DIR) -> parentId.removePrefix(DIR).takeIf { resolve(it) != null }
             ?.let { listOf(play(it, "Pray in order"), play(it + SHUFFLED, "Pray shuffled")) }
         else -> null
+    }
+
+    /** What to pray from today's reading: all of it, the verse, or each Bible reading the cache knows about. */
+    private fun readingChoices(): List<BrowseNode> = buildList {
+        add(play("reading", "Whole reading"))
+        add(play("reading:verse", "Verse of the day"))
+        val sections = ordered(cache?.dailyReading)
+        if (sections.isEmpty()) add(play("reading:lectionary", "Bible readings"))
+        else sections.forEach { add(play("reading:${it.type}", "${sectionLabel(it.type)}: ${it.citation}")) }
     }
 
     private fun folder(id: String, title: String) = BrowseNode(id, title, playable = false, browsable = true)
@@ -75,6 +86,7 @@ class BrowseTree(private val cache: SessionCache?, private val names: NameDecryp
         mediaId == "all" -> PlayRequest.Pray(Source.All, false)
         mediaId == "shuffle" -> PlayRequest.Pray(Source.All, true)
         mediaId == "reading" -> PlayRequest.Pray(Source.TodaysReading, false)
+        mediaId.startsWith("reading:") -> PlayRequest.Pray(Source.ReadingPart(mediaId.removePrefix("reading:")), false)
         mediaId.startsWith("set:") -> mediaId.removePrefix("set:").removeSuffix(SHUFFLED).takeIf { id -> sets.any { it.first == id } }
             ?.let { PlayRequest.Pray(Source.InSet(it), mediaId.endsWith(SHUFFLED)) }
         mediaId.startsWith("tag:") -> mediaId.removePrefix("tag:").removeSuffix(SHUFFLED).takeIf { id -> tags.any { it.first == id } }

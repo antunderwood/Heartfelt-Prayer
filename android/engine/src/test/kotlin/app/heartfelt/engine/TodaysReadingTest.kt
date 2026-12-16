@@ -63,4 +63,19 @@ class TodaysReadingTest {
         assertTrue(CacheParser.parseReading("not json") == null)
         assertTrue(!(null as DailyReading?).hasContent())
     }
+
+    @Test fun aPickedPartPlaysOnlyThatPart() {
+        assertEquals(listOf("Verse of the day. John 3:16", "For God so loved the world."), spokenPart("verse"))
+        assertEquals(listOf("Psalm. Psalm 23", "The Lord is my shepherd."), spokenPart("psalm"))
+        assertEquals(4, spokenPart("lectionary").size) // gospel and psalm, no verse of the day
+    }
+
+    @Test fun aPickedPartIgnoresSettingsThatHideIt() {
+        val hidden = mapOf("showVerseOfDay" to false, "psalm" to false)
+        assertEquals(2, spokenPart("verse", hidden).size)
+        assertEquals(2, spokenPart("psalm", hidden).size)
+    }
+
+    private fun spokenPart(key: String, prefs: Map<String, Boolean> = emptyMap()) =
+        session(SessionCache(readingPrefs = prefs, dailyReading = daily), Source.ReadingPart(key)).drain().flatMap { it.spoken() }
 }

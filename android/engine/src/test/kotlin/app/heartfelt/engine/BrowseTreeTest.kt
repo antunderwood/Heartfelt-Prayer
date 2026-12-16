@@ -105,4 +105,22 @@ class BrowseTreeTest {
         val s = DeviceSettings(titlesOnly = true, carText = true, musicOn = false, musicShuffle = true, musicTrack = "3.m4a")
         assertEquals(s, DeviceSettings.parse(s.toJson()))
     }
+
+    private val reading = DailyReading(
+        ReadingSection("votd", "John 3:16", listOf(Verse("16", "x"))),
+        listOf(ReadingSection("gospel", "Luke 1:1", listOf(Verse("1", "y"))), ReadingSection("psalm", "Psalm 23", listOf(Verse("1", "z")))),
+    )
+
+    @Test fun todaysReadingOffersItsParts() {
+        val t = tree(cache().copy(dailyReading = reading))
+        assertTrue(t.children("pray")!!.first().browsable)
+        assertEquals(listOf("Whole reading", "Verse of the day", "Psalm: Psalm 23", "Gospel: Luke 1:1"), t.titles("readingmenu"))
+        assertEquals(PlayRequest.Pray(Source.TodaysReading, false), t.resolve("reading"))
+        assertEquals(PlayRequest.Pray(Source.ReadingPart("psalm"), false), t.resolve("reading:psalm"))
+    }
+
+    @Test fun withNoReadingCachedItStillOffersTheWholeVerseAndBibleReadings() {
+        assertEquals(listOf("Whole reading", "Verse of the day", "Bible readings"), tree().titles("readingmenu"))
+        assertEquals(PlayRequest.Pray(Source.ReadingPart("lectionary"), false), tree().resolve("reading:lectionary"))
+    }
 }
