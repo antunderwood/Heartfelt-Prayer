@@ -140,17 +140,24 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
     private val pendingFlips = mutableSetOf<String>()
     private var flipSeq = System.currentTimeMillis() // ids must not repeat after a restart
 
-    /** Opening a setting's folder sets it and shows the settings list again. */
-    private fun flip(id: String) {
-        if (!pendingFlips.remove(id)) return
+    /**
+     * Opening a setting's folder sets it and shows one line saying so. One Back returns to the refreshed Settings list,
+     * so the car's back stack never grows past Settings > one setting.
+     */
+    private fun flip(id: String): MediaItem {
         val (settingId, target) = id.removePrefix(FLIP).split(":")
-        val setting = CarSetting.entries.firstOrNull { it.id == settingId } ?: return
-        if (deviceSettings(this).isOn(setting) != target.toBoolean()) toggleSetting(setting)
+        val setting = CarSetting.entries.first { it.id == settingId }
+        if (pendingFlips.remove(id) && deviceSettings(this).isOn(setting) != target.toBoolean()) toggleSetting(setting)
+        val d = MediaDescriptionCompat.Builder().setMediaId("$id:done")
+            .setTitle("${setting.label}: ${if (deviceSettings(this).isOn(setting)) "On" else "Off"}")
+            .setSubtitle("Saved. Go back for Settings.")
+            .setIconBitmap(settingIcon(setting))
+        return MediaItem(d.build(), 0)
     }
 
     override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaItem>>) {
-        if (parentId.startsWith(FLIP)) flip(parentId)
-        val nodes = buildTree().children(if (parentId.startsWith(FLIP)) BrowseTree.SETTINGS else parentId).orEmpty()
+        if (parentId.startsWith(FLIP)) return result.sendResult(mutableListOf(flip(parentId)))
+        val nodes = buildTree().children(parentId).orEmpty()
         result.sendResult(nodes.map { item(it) }.toMutableList())
     }
 
