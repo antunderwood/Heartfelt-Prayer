@@ -11,6 +11,7 @@ export interface DeviceSettings {
 	musicOn: boolean;
 	musicShuffle: boolean;
 	musicTrack: string;
+	shufflePrayers: boolean;
 }
 
 export const TITLES_ONLY_KEY = 'carTitlesOnly';
@@ -24,7 +25,8 @@ export function readDeviceSettings(store: Store = localStorage): DeviceSettings 
 		carText: store.getItem(CAR_TEXT_KEY) === '1',
 		musicOn: store.getItem('carMusic') !== '0', // the car's own switch, on unless turned off
 		musicShuffle: store.getItem('musicShuffle') === '1',
-		musicTrack: validTrack(store.getItem('musicTrack'))
+		musicTrack: validTrack(store.getItem('musicTrack')),
+		shufflePrayers: store.getItem('shufflePrayers') === '1'
 	};
 }
 
@@ -56,6 +58,7 @@ export function applyDeviceSettings(json: string | null | undefined, store: Pick
 	if (typeof o.carText === 'boolean') store.setItem(CAR_TEXT_KEY, flag(o.carText));
 	if (typeof o.musicOn === 'boolean') store.setItem('carMusic', flag(o.musicOn));
 	if (typeof o.musicShuffle === 'boolean') store.setItem('musicShuffle', flag(o.musicShuffle));
+	if (typeof o.shufflePrayers === 'boolean') store.setItem('shufflePrayers', flag(o.shufflePrayers));
 	return true;
 }
 

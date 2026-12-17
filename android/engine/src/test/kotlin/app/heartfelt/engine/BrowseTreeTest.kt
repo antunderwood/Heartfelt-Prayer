@@ -98,7 +98,7 @@ class BrowseTreeTest {
     @Test fun settingsStayReachableBeforeSignIn() {
         val t = tree(c = null, n = null)
         assertTrue("Settings" in t.titles())
-        assertEquals(4, t.children("settings")!!.size)
+        assertEquals(5, t.children("settings")!!.size)
     }
 
     @Test fun settingsRoundTripThroughJson() {

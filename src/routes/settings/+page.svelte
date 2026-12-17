@@ -46,6 +46,7 @@
 	let musicTrack = $state(validTrack(localStorage.getItem('musicTrack')));
 	let carTitlesOnly = $state(localStorage.getItem(TITLES_ONLY_KEY) === '1');
 	let carText = $state(localStorage.getItem(CAR_TEXT_KEY) === '1');
+	let shufflePrayers = $state(localStorage.getItem('shufflePrayers') === '1');
 	let oldPw = $state('');
 	let newPw = $state('');
 	let confirmPw = $state('');
@@ -114,6 +115,13 @@
 		carText = !carText;
 		localStorage.setItem(CAR_TEXT_KEY, carText ? '1' : '0');
 		note(carText ? 'The car screen will show the words being read.' : 'The car screen will show a status line.');
+		pushDeviceSettings();
+	}
+
+	function toggleShufflePrayers() {
+		shufflePrayers = !shufflePrayers;
+		localStorage.setItem('shufflePrayers', shufflePrayers ? '1' : '0');
+		note(shufflePrayers ? 'The car will shuffle prayers after the reading.' : 'The car will pray in order after the reading.');
 		pushDeviceSettings();
 	}
 
@@ -250,6 +258,10 @@
 			<label class="check">
 				<input type="checkbox" checked={carText} onchange={toggleCarText} />
 				Show the words being read on the car screen
+			</label>
+			<label class="check">
+				<input type="checkbox" checked={shufflePrayers} onchange={toggleShufflePrayers} />
+				Shuffle prayers in the car after the daily reading
 			</label>
 		</fieldset>
 		<p class="muted small">

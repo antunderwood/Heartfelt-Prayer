@@ -11,6 +11,8 @@ data class DeviceSettings(
     val musicOn: Boolean = true,
     val musicShuffle: Boolean = false,
     val musicTrack: String = TRACKS.first(),
+    /** Pray in a shuffled order whenever the order is not chosen explicitly (e.g. after today's reading). */
+    val shufflePrayers: Boolean = false,
 ) {
     fun toSessionSettings(shuffle: Boolean = false) = SessionSettings(titlesOnly, shuffle)
 
@@ -19,6 +21,7 @@ data class DeviceSettings(
         CarSetting.TitlesOnly -> titlesOnly
         CarSetting.Music -> musicOn
         CarSetting.MusicShuffle -> musicShuffle
+        CarSetting.ShufflePrayers -> shufflePrayers
     }
 
     fun toggled(s: CarSetting) = when (s) {
@@ -26,12 +29,13 @@ data class DeviceSettings(
         CarSetting.TitlesOnly -> copy(titlesOnly = !titlesOnly)
         CarSetting.Music -> copy(musicOn = !musicOn)
         CarSetting.MusicShuffle -> copy(musicShuffle = !musicShuffle)
+        CarSetting.ShufflePrayers -> copy(shufflePrayers = !shufflePrayers)
     }
 
     /** The same shape the web sends, so the phone can read back what was changed in the car. */
     fun toJson(): String = JSONObject()
         .put("titlesOnly", titlesOnly).put("carText", carText).put("musicOn", musicOn)
-        .put("musicShuffle", musicShuffle).put("musicTrack", musicTrack).toString()
+        .put("musicShuffle", musicShuffle).put("musicTrack", musicTrack).put("shufflePrayers", shufflePrayers).toString()
 
     companion object {
         /** Bundled tracks, 1.m4a to 9.m4a, the same files the web player uses. */
@@ -46,6 +50,7 @@ data class DeviceSettings(
                 musicOn = o.optBoolean("musicOn", true),
                 musicShuffle = o.optBoolean("musicShuffle", false),
                 musicTrack = o.optString("musicTrack").takeIf { it in TRACKS } ?: TRACKS.first(),
+                shufflePrayers = o.optBoolean("shufflePrayers", false),
             )
         }
     }
@@ -57,6 +62,7 @@ enum class CarSetting(val id: String, val label: String) {
     TitlesOnly("titles", "Read titles only"),
     Music("music", "Music in the car"),
     MusicShuffle("shuffle", "Shuffle music"),
+    ShufflePrayers("shuffleprayers", "Shuffle prayers"),
 }
 
 enum class FocusChange { Gain, Loss, LossTransient, LossTransientCanDuck }
