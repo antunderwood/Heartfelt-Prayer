@@ -82,7 +82,7 @@ class BrowseTreeTest {
     @Test fun settingsFolderShowsEachSwitchAndItsState() {
         val t = BrowseTree(cache(), names, DeviceSettings(carText = true, musicOn = false))
         assertEquals(
-            listOf("Show words being read: On", "Read titles only: Off", "Music in the car: Off", "Shuffle music: Off"),
+            listOf("Show words being read: On", "Read titles only: Off", "Music in the car: Off", "Shuffle music: Off", "Shuffle prayers: Off"),
             t.titles("settings"),
         )
     }
@@ -98,7 +98,7 @@ class BrowseTreeTest {
     @Test fun settingsStayReachableBeforeSignIn() {
         val t = tree(c = null, n = null)
         assertTrue("Settings" in t.titles())
-        assertEquals(4, t.children("settings")!!.size)
+        assertEquals(5, t.children("settings")!!.size)
     }
 
     @Test fun settingsRoundTripThroughJson() {

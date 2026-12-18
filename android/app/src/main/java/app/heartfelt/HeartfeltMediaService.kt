@@ -261,7 +261,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
             // Read, then pray (as on the web's Today page): when the reading ends, go on to all prayers in order.
             state == PlayerState.Finished && lastSource?.isReading == true && buildTree().resolve("all") != null -> {
                 lastSource = null
-                Handler(Looper.getMainLooper()).post { startRequest(buildTree().resolve("all")) }
+                Handler(Looper.getMainLooper()).post { startRequest(buildTree().resolve("all").let { r -> if (r is PlayRequest.Pray) r.copy(shuffle = settings.shufflePrayers) else r }) }
             }
             else -> { // Idle or Finished
                 music.stop()
@@ -294,7 +294,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         session.setMetadata(
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, if (state == PlayerState.Finished) "All prayed for" else title ?: "Heartfelt")
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, (if (settings.carText) player.spoken?.takeIf { it != title } else null) ?: "Heartfelt") // never the title twice
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, (if (settings.carText) player.spoken?.takeIf { it != title } else null) ?: "") // never the title twice; blank when nothing to show
                 .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, initialsArt(title) ?: artwork) // the car's now-playing picture
                 .build()
         )
@@ -351,7 +351,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
             CarSetting.Words -> R.drawable.ic_words
             CarSetting.TitlesOnly -> R.drawable.ic_titles
             CarSetting.Music -> R.drawable.ic_music_on
-            CarSetting.MusicShuffle -> R.drawable.ic_shuffle
+            CarSetting.MusicShuffle, CarSetting.ShufflePrayers -> R.drawable.ic_shuffle
         }
         val d = ContextCompat.getDrawable(this, res)!!
         val b = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
