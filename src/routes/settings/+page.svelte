@@ -18,7 +18,6 @@
 	import { hasKeystore, wipeNativeKey } from '$lib/keystore';
 	import { TRACKS, validTrack } from '$lib/music';
 	import {
-		CAR_TEXT_KEY,
 		TITLES_ONLY_KEY,
 		hasDeviceSettings,
 		pushDeviceSettings
@@ -45,7 +44,6 @@
 	let musicShuffle = $state(localStorage.getItem('musicShuffle') === '1');
 	let musicTrack = $state(validTrack(localStorage.getItem('musicTrack')));
 	let carTitlesOnly = $state(localStorage.getItem(TITLES_ONLY_KEY) === '1');
-	let carText = $state(localStorage.getItem(CAR_TEXT_KEY) === '1');
 	let shufflePrayers = $state(localStorage.getItem('shufflePrayers') === '1');
 	let oldPw = $state('');
 	let newPw = $state('');
@@ -108,13 +106,6 @@
 		carTitlesOnly = !carTitlesOnly;
 		localStorage.setItem(TITLES_ONLY_KEY, carTitlesOnly ? '1' : '0');
 		note(carTitlesOnly ? 'The car will read titles only.' : 'The car will read full prayers.');
-		pushDeviceSettings();
-	}
-
-	function toggleCarText() {
-		carText = !carText;
-		localStorage.setItem(CAR_TEXT_KEY, carText ? '1' : '0');
-		note(carText ? 'The car screen will show the words being read.' : 'The car screen will show a status line.');
 		pushDeviceSettings();
 	}
 
@@ -254,10 +245,6 @@
 			<label class="check">
 				<input type="checkbox" checked={carTitlesOnly} onchange={toggleTitlesOnly} />
 				Read titles only, so passengers do not hear your prayers
-			</label>
-			<label class="check">
-				<input type="checkbox" checked={carText} onchange={toggleCarText} />
-				Show the words being read on the car screen
 			</label>
 			<label class="check">
 				<input type="checkbox" checked={shufflePrayers} onchange={toggleShufflePrayers} />
