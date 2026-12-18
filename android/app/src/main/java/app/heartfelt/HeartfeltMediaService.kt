@@ -203,7 +203,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         settings = updated
         when (setting) {
             CarSetting.Music -> { musicOn = updated.musicOn; syncMusic() }
-            CarSetting.Words -> publish(player.state)
+            CarSetting.TitlesOnly -> publish(player.state)
             else -> {} // titles-only and music order apply from the next session or track
         }
         notifyChildrenChanged(BrowseTree.SETTINGS)
@@ -294,7 +294,7 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
         session.setMetadata(
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, if (state == PlayerState.Finished) "All prayed for" else title ?: "Heartfelt")
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, (if (settings.carText) player.spoken?.takeIf { it != title } else null) ?: "") // never the title twice; blank when nothing to show
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, (if (!settings.titlesOnly) player.spoken?.takeIf { it != title } else null) ?: "") // never the title twice; blank when nothing to show
                 .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, initialsArt(title) ?: artwork) // the car's now-playing picture
                 .build()
         )
@@ -348,7 +348,6 @@ class HeartfeltMediaService : MediaBrowserServiceCompat() {
     /** The app icon's blue on transparent: the car does not reliably tint these, so white vanished on a light screen. */
     private fun settingIcon(setting: CarSetting): android.graphics.Bitmap {
         val res = when (setting) {
-            CarSetting.Words -> R.drawable.ic_words
             CarSetting.TitlesOnly -> R.drawable.ic_titles
             CarSetting.Music -> R.drawable.ic_music_on
             CarSetting.MusicShuffle, CarSetting.ShufflePrayers -> R.drawable.ic_shuffle

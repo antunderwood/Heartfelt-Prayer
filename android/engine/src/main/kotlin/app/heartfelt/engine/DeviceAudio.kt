@@ -17,7 +17,6 @@ data class DeviceSettings(
     fun toSessionSettings(shuffle: Boolean = false) = SessionSettings(titlesOnly, shuffle)
 
     fun isOn(s: CarSetting) = when (s) {
-        CarSetting.Words -> carText
         CarSetting.TitlesOnly -> titlesOnly
         CarSetting.Music -> musicOn
         CarSetting.MusicShuffle -> musicShuffle
@@ -25,7 +24,6 @@ data class DeviceSettings(
     }
 
     fun toggled(s: CarSetting) = when (s) {
-        CarSetting.Words -> copy(carText = !carText)
         CarSetting.TitlesOnly -> copy(titlesOnly = !titlesOnly)
         CarSetting.Music -> copy(musicOn = !musicOn)
         CarSetting.MusicShuffle -> copy(musicShuffle = !musicShuffle)
@@ -58,7 +56,6 @@ data class DeviceSettings(
 
 /** The switches offered on the car's own Settings screen. */
 enum class CarSetting(val id: String, val label: String) {
-    Words("words", "Show words being read"),
     TitlesOnly("titles", "Read titles only"),
     Music("music", "Music in the car"),
     MusicShuffle("shuffle", "Shuffle music"),
